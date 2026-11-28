@@ -85,8 +85,12 @@ export interface LocalFile {
   mime_type: string;
   size_bytes: number;
   name: string | null;
-  blob: Blob | null;
-  /** upload: waiting to upload; uploaded: on the server (blob is a cache); remove: delete from storage; failed: upload refused */
+  /**
+   * The file's bytes. Kept as an ArrayBuffer, not a Blob: Safari cannot store
+   * Blobs in IndexedDB in private browsing (and in WebKit test runs).
+   */
+  bytes: ArrayBuffer | null;
+  /** upload: waiting to upload; uploaded: on the server (bytes are a cache); remove: delete from storage; failed: upload refused */
   status: "upload" | "uploaded" | "remove" | "failed";
   error?: string;
   created_at: string;

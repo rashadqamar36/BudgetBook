@@ -212,12 +212,12 @@ export class SyncEngine {
     const queued = await this.db.files.where("status").anyOf("upload", "failed").toArray();
     if (!this.files) return waiting;
     for (const f of queued) {
-      if (f.status === "failed" || !f.blob) {
+      if (f.status === "failed" || !f.bytes) {
         waiting.add(f.id);
         continue;
       }
       try {
-        await this.files.upload(f.storage_path, f.blob, f.mime_type);
+        await this.files.upload(f.storage_path, new Blob([f.bytes], { type: f.mime_type }), f.mime_type);
         await this.db.files.update(f.id, { status: "uploaded", error: undefined });
       } catch (err) {
         if (err instanceof FileRefusedError) {
@@ -246,7 +246,7 @@ export class SyncEngine {
   /** A receipt's file: from the device if it is here, else downloaded once and kept for offline use. */
   async receiptFile(attachment: { id: string; entry_id: string; storage_path: string; mime_type: string; size_bytes: number }): Promise<Blob> {
     const local = await this.db.files.get(attachment.id);
-    if (local?.blob) return local.blob;
+    if (local?.bytes) return new Blob([local.bytes], { type: local.mime_type });
     if (!this.files) throw new OfflineError();
     const blob = await this.files.download(attachment.storage_path);
     await this.db.files.put({
@@ -256,7 +256,7 @@ export class SyncEngine {
       mime_type: attachment.mime_type,
       size_bytes: attachment.size_bytes,
       name: null,
-      blob,
+      bytes: await blob.arrayBuffer(),
       status: "uploaded",
       created_at: new Date().toISOString(),
     });

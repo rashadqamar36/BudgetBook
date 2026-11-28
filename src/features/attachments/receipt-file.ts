@@ -111,7 +111,7 @@ export async function addReceipt(db: BudgetBookDB, write: Write, userId: string,
     mime_type: receipt.mimeType,
     size_bytes: receipt.blob.size,
     name: receipt.name,
-    blob: receipt.blob,
+    bytes: await receipt.blob.arrayBuffer(),
     status: "upload",
     created_at: new Date().toISOString(),
   };
@@ -143,7 +143,7 @@ export async function removeReceipt(db: BudgetBookDB, write: Write, attachment: 
       mime_type: attachment.mime_type,
       size_bytes: attachment.size_bytes,
       name: local?.name ?? null,
-      blob: null,
+      bytes: null,
       status: "remove",
       created_at: local?.created_at ?? new Date().toISOString(),
     });

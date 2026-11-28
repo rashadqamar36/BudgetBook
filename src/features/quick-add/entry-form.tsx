@@ -145,8 +145,13 @@ export function EntryForm({ ledger, type, preset, editId, copyOf }: { ledger: Li
       const receiptsChanged = takesReceipt && (drafts.length > 0 || removed.size > 0);
       if (change) await write(change);
       if (receiptsChanged && db && user) {
-        for (const a of savedReceipts.filter((r) => removed.has(r.id))) await removeReceipt(db, write, a);
-        for (const d of drafts) await addReceipt(db, write, user.id, id, d);
+        // the entry is saved; a receipt that cannot be kept must not make it look unsaved
+        try {
+          for (const a of savedReceipts.filter((r) => removed.has(r.id))) await removeReceipt(db, write, a);
+          for (const d of drafts) await addReceipt(db, write, user.id, id, d);
+        } catch (e) {
+          toast.error(`Saved, but the receipt could not be kept on this device${e instanceof Error ? `: ${e.message}` : ""}. Edit the transaction to try again.`);
+        }
       }
       if (!editing) remember({ from: type === "income" ? undefined : fromAccountId, into: type === "income" ? toAccountId : undefined, to: type === "transfer" ? toAccountId : undefined, card: needsCard ? cardAccountId : undefined });
       const value = formatMoney(parseAmount(amount, format.decimals)!, format);

@@ -238,7 +238,7 @@ describe("SyncEngine receipts", () => {
   });
 
   async function queueReceipt() {
-    await db.files.put({ id: ATT, entry_id: ENTRY, storage_path: PATH, mime_type: "image/jpeg", size_bytes: 3, name: "r.jpg", blob: new Blob(["abc"]), status: "upload", created_at: "" });
+    await db.files.put({ id: ATT, entry_id: ENTRY, storage_path: PATH, mime_type: "image/jpeg", size_bytes: 3, name: "r.jpg", bytes: await new Blob(["abc"]).arrayBuffer(), status: "upload", created_at: "" });
     await writeLocal(db, { entity: "attachments", op: "upsert", id: ATT, data: { entry_id: ENTRY, storage_path: PATH, mime_type: "image/jpeg", size_bytes: 3 } });
   }
 
@@ -246,7 +246,7 @@ describe("SyncEngine receipts", () => {
     await queueReceipt();
     const snap = await engine.sync();
     expect(snap.pending).toBe(0);
-    expect(storage.files.has(PATH)).toBe(true);
+    expect(await storage.files.get(PATH)?.text()).toBe("abc");
     expect(server.rows.get(ATT)?.storage_path).toBe(PATH);
     expect((await db.files.get(ATT))?.status).toBe("uploaded");
   });
@@ -276,7 +276,7 @@ describe("SyncEngine receipts", () => {
   it("a removed receipt is deleted from storage after sync", async () => {
     await queueReceipt();
     await engine.sync();
-    await db.files.update(ATT, { status: "remove", blob: null });
+    await db.files.update(ATT, { status: "remove", bytes: null });
     await writeLocal(db, { entity: "attachments", op: "delete", id: ATT });
     await engine.sync();
     expect(storage.files.has(PATH)).toBe(false);
