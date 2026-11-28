@@ -31,11 +31,7 @@ jobs:
           NEXT_PUBLIC_SUPABASE_URL: http://127.0.0.1:54321
           NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY: ci-placeholder-key
       - name: No secret keys in the app bundle
-        run: |
-          if grep -rEl "service_role|sb_secret_" out/ src/ ; then
-            echo "A secret key pattern was found in the app. Only the publishable key may reach the browser."
-            exit 1
-          fi
+        run: node scripts/check-no-secrets.mjs src out
 
   database:
     name: Database migrations and pgTAP tests
