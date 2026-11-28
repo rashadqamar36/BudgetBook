@@ -1,0 +1,2 @@
+-- Local development seed. Intentionally empty: default categories are created per user
+-- by the signup trigger (public.handle_new_user). Never put real financial data here.

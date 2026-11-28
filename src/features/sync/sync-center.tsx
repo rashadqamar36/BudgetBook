@@ -1,0 +1,137 @@
+"use client";
+
+import { formatDistanceToNow } from "date-fns";
+import { useLiveQuery } from "dexie-react-hooks";
+import { AlertTriangle, GitMerge, RefreshCw } from "lucide-react";
+import { useState } from "react";
+import { toast } from "sonner";
+import { SyncBadge } from "@/components/shared/sync-badge";
+import { Button } from "@/components/ui/button";
+import { Card, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { supabase } from "@/data/remote/supabase";
+import { useSync, useSyncStatus } from "./sync-provider";
+
+const ENTITY_LABEL: Record<string, string> = {
+  profiles: "Profile",
+  accounts: "Account",
+  credit_card_details: "Card details",
+  loan_details: "Loan details",
+  categories: "Category",
+  recurring_rules: "Recurring rule",
+  import_batches: "Import",
+  journal_entries: "Transaction",
+  attachments: "Attachment",
+  budgets: "Budget",
+  card_statements: "Card statement",
+};
+
+/**
+ * Shows what is waiting to sync, what the server refused and why, and any
+ * conflicts. Nothing here is ever dropped without the person choosing to.
+ */
+export function SyncCenter() {
+  const { db, engine, syncNow } = useSync();
+  const { state, lastSyncedAt, error } = useSyncStatus();
+  const [busy, setBusy] = useState(false);
+
+  const outbox = useLiveQuery(async () => (db ? db.outbox.orderBy("seq").toArray() : []), [db]) ?? [];
+  const conflicts = useLiveQuery(async () => (db ? db.conflicts.toArray() : []), [db]) ?? [];
+  const pending = outbox.filter((o) => o.status !== "rejected");
+  const rejected = outbox.filter((o) => o.status === "rejected");
+
+  async function keepServerVersion(id: string) {
+    if (!db) return;
+    const { error: err } = await supabase().rpc("resolve_conflict", { p_conflict_id: id, p_resolution: "kept_server" });
+    if (err) {
+      toast.error("Could not resolve now. Try again when online.");
+      return;
+    }
+    await db.conflicts.delete(id);
+    await syncNow();
+  }
+
+  return (
+    <Card id="sync" className="scroll-mt-24">
+      <CardHeader>
+        <div className="flex items-center justify-between gap-3">
+          <CardTitle>Sync</CardTitle>
+          <SyncBadge />
+        </div>
+        <CardDescription>
+          {lastSyncedAt
+            ? `Last synced ${formatDistanceToNow(new Date(lastSyncedAt), { addSuffix: true })}.`
+            : "Not synced yet on this device."}{" "}
+          {state === "offline" && "You're offline. Changes are saved here and will sync automatically."}
+          {state === "error" && error && ` Last attempt failed: ${error}`}
+          {state === "auth_required" && " Your session expired. Sign out and in again; pending changes are kept."}
+        </CardDescription>
+      </CardHeader>
+
+      <Button
+        variant="secondary"
+        disabled={busy || !engine}
+        onClick={async () => {
+          setBusy(true);
+          await syncNow();
+          setBusy(false);
+        }}
+      >
+        <RefreshCw className={busy ? "animate-spin" : undefined} /> Sync now
+      </Button>
+
+      {pending.length > 0 && (
+        <div className="grid gap-2">
+          <h3 className="text-sm font-medium">Waiting to sync ({pending.length})</h3>
+          <ul className="divide-y rounded-xl border text-sm">
+            {pending.map((o) => (
+              <li key={o.seq} className="flex justify-between gap-3 px-3.5 py-2.5">
+                <span>{ENTITY_LABEL[o.entity] ?? o.entity} {o.op === "delete" ? "deleted" : "saved"}</span>
+                <span className="text-muted-foreground">{formatDistanceToNow(new Date(o.created_at), { addSuffix: true })}</span>
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
+
+      {rejected.length > 0 && (
+        <div className="grid gap-2">
+          <h3 className="flex items-center gap-2 text-sm font-medium text-destructive">
+            <AlertTriangle className="size-4" /> Not accepted by the server ({rejected.length})
+          </h3>
+          <ul className="divide-y rounded-xl border text-sm">
+            {rejected.map((o) => (
+              <li key={o.seq} className="flex flex-col gap-2 px-3.5 py-3">
+                <span className="font-medium">{ENTITY_LABEL[o.entity] ?? o.entity}</span>
+                <span className="text-muted-foreground">{o.error}</span>
+                <Button size="sm" variant="outline" className="self-start" onClick={() => engine?.discardRejected(o.seq!)}>
+                  Discard this change
+                </Button>
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
+
+      {conflicts.length > 0 && (
+        <div className="grid gap-2">
+          <h3 className="flex items-center gap-2 text-sm font-medium">
+            <GitMerge className="size-4" /> Edited on two devices ({conflicts.length})
+          </h3>
+          <ul className="divide-y rounded-xl border text-sm">
+            {conflicts.map((c) => (
+              <li key={c.id} className="flex flex-col gap-2 px-3.5 py-3">
+                <span>
+                  {ENTITY_LABEL[c.entity] ?? c.entity} was changed on another device before this one synced. The other
+                  device&apos;s version is showing; this device&apos;s version is saved here.
+                </span>
+                <Button size="sm" variant="outline" className="self-start" onClick={() => keepServerVersion(c.id)}>
+                  Keep the version that&apos;s showing
+                </Button>
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
+    </Card>
+  );
+}

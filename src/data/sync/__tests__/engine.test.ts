@@ -1,0 +1,207 @@
+import "fake-indexeddb/auto";
+import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { BudgetBookDB, type SyncedEntity } from "@/data/local/db";
+import { writeLocal } from "@/data/local/mutations";
+import { SyncEngine } from "../engine";
+import { OfflineError, type PullChange, type PushMutation, type PushResult, type SyncTransport } from "../types";
+
+/** A tiny in-memory stand-in for sync_push / sync_pull with the same rules. */
+class FakeServer implements SyncTransport {
+  rows = new Map<string, Record<string, unknown> & { id: string; version: number; change_seq: number }>();
+  entityOf = new Map<string, SyncedEntity>();
+  applied = new Map<string, PushResult>();
+  seq = 0;
+  offline = false;
+  conflictCount = 0;
+
+  async push(_device: string, mutations: PushMutation[]): Promise<PushResult[]> {
+    if (this.offline) throw new OfflineError();
+    return mutations.map((m) => {
+      const done = this.applied.get(m.mutation_id);
+      if (done) return { ...done, replayed: true } as PushResult;
+      const res = this.apply(m);
+      if (res.status !== "rejected") this.applied.set(m.mutation_id, res);
+      return res;
+    });
+  }
+
+  private apply(m: PushMutation): PushResult {
+    const base = { mutation_id: m.mutation_id, id: m.id, entity: m.entity };
+    if (m.data.name === "BAD") return { ...base, status: "rejected", error: "name not allowed" };
+    const cur = this.rows.get(m.id);
+    if (cur && cur.version !== m.base_version) {
+      const financial = ["type", "occurred_on", "status", "postings"];
+      if (m.entity === "journal_entries" && (m.op === "delete" || m.changed.some((c) => financial.includes(c)))) {
+        this.conflictCount++;
+        return { ...base, status: "conflict", conflict_id: `c-${this.conflictCount}`, server_version: cur.version };
+      }
+    }
+    const next = {
+      ...(cur ?? {}),
+      ...(m.op === "delete" ? { deleted_at: "2026-11-28T00:00:00Z" } : m.data),
+      id: m.id,
+      version: cur ? cur.version + 1 : 1,
+      change_seq: ++this.seq,
+    };
+    this.rows.set(m.id, next);
+    this.entityOf.set(m.id, m.entity);
+    return { ...base, status: "applied", version: next.version, change_seq: next.change_seq };
+  }
+
+  /** Simulate another device changing a row directly on the server. */
+  serverEdit(entity: SyncedEntity, id: string, data: Record<string, unknown>) {
+    const cur = this.rows.get(id)!;
+    this.rows.set(id, { ...cur, ...data, version: cur.version + 1, change_seq: ++this.seq });
+    this.entityOf.set(id, entity);
+  }
+
+  async pull(_device: string, since: number, limit: number) {
+    if (this.offline) throw new OfflineError();
+    const all: PullChange[] = [...this.rows.values()]
+      .filter((r) => r.change_seq > since)
+      .sort((a, b) => a.change_seq - b.change_seq)
+      .map((row) => ({ entity: this.entityOf.get(row.id)!, change_seq: row.change_seq, row }));
+    const page = all.slice(0, limit);
+    return { changes: page, cursor: page.at(-1)?.change_seq ?? since, has_more: all.length > limit };
+  }
+
+  async ackPull() {}
+
+  async fetchRows(_entity: SyncedEntity, ids: string[]) {
+    return ids.map((id) => this.rows.get(id)!).filter(Boolean);
+  }
+}
+
+let db: BudgetBookDB;
+let server: FakeServer;
+let engine: SyncEngine;
+let n = 0;
+
+beforeEach(async () => {
+  db = new BudgetBookDB(`test-${++n}`);
+  await db.open();
+  server = new FakeServer();
+  engine = new SyncEngine(db, server, "device-1");
+});
+
+afterEach(async () => {
+  db.close();
+  await db.delete();
+});
+
+const ACC = "0190a000-0000-7000-8000-000000000001";
+const ENTRY = "0190a000-0000-7000-8000-000000000002";
+
+describe("SyncEngine", () => {
+  it("a change made offline stays queued, then reaches the server when back online", async () => {
+    server.offline = true;
+    await writeLocal(db, { entity: "accounts", op: "upsert", id: ACC, data: { kind: "cash", name: "Wallet" } });
+    expect((await db.accounts.get(ACC))?.name).toBe("Wallet");
+
+    const offline = await engine.sync();
+    expect(offline.state).toBe("offline");
+    expect(offline.pending).toBe(1);
+
+    server.offline = false;
+    const online = await engine.sync();
+    expect(online.state).toBe("idle");
+    expect(online.pending).toBe(0);
+    expect(server.rows.get(ACC)?.name).toBe("Wallet");
+    expect((await db.accounts.get(ACC))?.version).toBe(1);
+    expect((await db.accounts.get(ACC))?._pending).toBe(0);
+  });
+
+  it("coalesces several offline edits of one row into one mutation", async () => {
+    await writeLocal(db, { entity: "accounts", op: "upsert", id: ACC, data: { kind: "cash", name: "A" } });
+    await writeLocal(db, { entity: "accounts", op: "upsert", id: ACC, data: { name: "B" } });
+    await writeLocal(db, { entity: "accounts", op: "upsert", id: ACC, data: { color: "#112233" } });
+    expect(await db.outbox.count()).toBe(1);
+    await engine.sync();
+    expect(server.rows.get(ACC)).toMatchObject({ kind: "cash", name: "B", color: "#112233", version: 1 });
+  });
+
+  it("a row created and deleted offline never reaches the server", async () => {
+    await writeLocal(db, { entity: "accounts", op: "upsert", id: ACC, data: { kind: "cash", name: "Temp" } });
+    await writeLocal(db, { entity: "accounts", op: "delete", id: ACC });
+    expect(await db.outbox.count()).toBe(0);
+    expect(await db.accounts.get(ACC)).toBeUndefined();
+  });
+
+  it("does not overwrite a pending local change during pull", async () => {
+    await writeLocal(db, { entity: "accounts", op: "upsert", id: ACC, data: { kind: "cash", name: "Mine" } });
+    await engine.sync();
+    server.offline = true;
+    await writeLocal(db, { entity: "accounts", op: "upsert", id: ACC, data: { notes: "local note" } });
+    server.offline = false;
+    server.serverEdit("accounts", ACC, { name: "Renamed elsewhere" });
+    // settings rows merge field by field: both changes survive
+    await engine.sync();
+    expect(server.rows.get(ACC)).toMatchObject({ name: "Renamed elsewhere", notes: "local note" });
+    const local = await db.accounts.get(ACC);
+    expect(local).toMatchObject({ name: "Renamed elsewhere", notes: "local note", _pending: 0 });
+  });
+
+  it("a conflicting edit to an entry keeps the server version and saves the local one for review", async () => {
+    const postings = (amount: number) => [
+      { id: "p1", account_id: ACC, amount: -amount, currency: "PKR" },
+      { id: "p2", category_id: "food", amount, currency: "PKR" },
+    ];
+    await writeLocal(db, { entity: "journal_entries", op: "upsert", id: ENTRY, data: { type: "expense", occurred_on: "2026-11-01", postings: postings(500) } });
+    await engine.sync();
+
+    // another device changes the amount on the server
+    server.serverEdit("journal_entries", ENTRY, { postings: postings(700) });
+    // this device, not yet pulled, edits the amount too
+    await writeLocal(db, { entity: "journal_entries", op: "upsert", id: ENTRY, data: { postings: postings(900) } });
+
+    const snap = await engine.sync();
+    expect(snap.state).toBe("needs_attention");
+    expect(snap.conflicts).toBe(1);
+    const conflict = (await db.conflicts.toArray())[0];
+    expect(conflict.entity_id).toBe(ENTRY);
+    // the device now shows the server's amount; nothing was silently lost
+    const local = await db.postings.where("entry_id").equals(ENTRY).toArray();
+    expect(local.find((p) => p.category_id)?.amount).toBe(700);
+    expect((conflict.client_data.postings as { amount: number }[])[1].amount).toBe(900);
+  });
+
+  it("a rejected change stays visible until the person fixes or discards it", async () => {
+    await writeLocal(db, { entity: "accounts", op: "upsert", id: ACC, data: { kind: "cash", name: "BAD" } });
+    const snap = await engine.sync();
+    expect(snap.state).toBe("needs_attention");
+    expect(snap.rejected).toBe(1);
+    const [item] = await db.outbox.toArray();
+    expect(item.error).toBe("name not allowed");
+
+    await engine.discardRejected(item.seq!);
+    expect(await db.outbox.count()).toBe(0);
+    expect(await db.accounts.get(ACC)).toBeUndefined();
+  });
+
+  it("retries after a dropped connection are applied only once", async () => {
+    await writeLocal(db, { entity: "accounts", op: "upsert", id: ACC, data: { kind: "cash", name: "Once" } });
+    const [item] = await db.outbox.toArray();
+    // the server applied it but the response was lost
+    await server.push("device-1", [{ mutation_id: item.mutation_id, entity: "accounts", op: "upsert", id: ACC, base_version: null, data: item.data, changed: item.changed }]);
+    await engine.sync();
+    expect(server.rows.get(ACC)?.version).toBe(1);
+    expect(await db.outbox.count()).toBe(0);
+  });
+
+  it("pulls in pages and stores entries with their postings", async () => {
+    for (let i = 0; i < 3; i++) {
+      server.rows.set(`id-${i}`, { id: `id-${i}`, kind: "cash", name: `A${i}`, version: 1, change_seq: ++server.seq });
+      server.entityOf.set(`id-${i}`, "accounts");
+    }
+    server.rows.set(ENTRY, {
+      id: ENTRY, type: "transfer", occurred_on: "2026-11-02", version: 1, change_seq: ++server.seq,
+      postings: [{ id: "x1", entry_id: ENTRY, account_id: "id-0", amount: -5, currency: "PKR" },
+                 { id: "x2", entry_id: ENTRY, account_id: "id-1", amount: 5, currency: "PKR" }],
+    });
+    server.entityOf.set(ENTRY, "journal_entries");
+    await engine.sync();
+    expect(await db.accounts.count()).toBe(3);
+    expect(await db.postings.where("entry_id").equals(ENTRY).count()).toBe(2);
+    expect(await db.getMeta("pull_cursor", 0)).toBe(4);
+  });
+});
