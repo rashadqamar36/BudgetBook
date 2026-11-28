@@ -11,9 +11,13 @@ export function ServiceWorkerRegistration() {
   useEffect(() => {
     if (process.env.NODE_ENV !== "production" || !("serviceWorker" in navigator)) return;
 
+    // On the very first visit the new worker takes control without a reload: the
+    // page is already current, and reloading would throw away whatever is being typed.
+    // Only a switch from an older worker (the person tapped Update) reloads.
+    const hadController = !!navigator.serviceWorker.controller;
     let reloading = false;
     navigator.serviceWorker.addEventListener("controllerchange", () => {
-      if (reloading) return;
+      if (reloading || !hadController) return;
       reloading = true;
       window.location.reload();
     });
