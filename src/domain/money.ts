@@ -179,3 +179,12 @@ export function niceTicks(max: number, decimals = 2, count = 4): number[] {
   for (let v = 0; v < top + step * 0.999; v += step) ticks.push(Math.round(v * factor));
   return ticks;
 }
+
+/** Minor units as plain text for an input field: 1234550 -> "12345.50". */
+export function minorToInput(minor: number, decimals = 2): string {
+  assertMinor(minor);
+  const abs = Math.abs(minor);
+  const factor = 10 ** decimals;
+  const text = decimals > 0 ? `${Math.floor(abs / factor)}.${String(abs % factor).padStart(decimals, "0")}` : String(abs);
+  return minor < 0 ? `-${text}` : text;
+}

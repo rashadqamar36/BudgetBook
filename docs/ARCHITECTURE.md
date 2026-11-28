@@ -61,3 +61,16 @@ All figures are calculated on the device from the ledger (`src/domain/reports.ts
 | Upcoming bills | Repeating payments not yet entered, and card statements with money still owed after later payments, due in the next 30 days or already late |
 
 Rules that follow from the ledger: transfers, card payments, loan principal and opening balances have no category lines, so they never count as income or spending; a card purchase is spending once, when it happens; deleted and void entries are ignored; amounts in another currency are left out of totals and flagged, never converted with an invented rate. Account class comes from the account kind, so an account created offline counts before its first sync.
+
+## Accounts and credit cards
+
+Account history, card statements and available credit are calculated from postings in `src/domain/accounts.ts`; writes are prepared and validated in `src/features/accounts/prepare-account.ts`.
+
+- **Opening balance** is one `opening_balance` entry against the system "Opening balance equity" account. Editing it rewrites that entry in place; it is never income.
+- **Correct balance** books the difference between the ledger and what the bank shows as an `adjustment` entry against equity. It is not income or spending.
+- **Add money / Spend / Transfer** on an account open Quick Add as income, expense or transfer with the account filled in, so every movement keeps its proper meaning.
+- **Archive** sets `archived_at`. History stays, the balance still counts in net worth, and the database rejects new entries dated after the archive date. Accounts are never deleted.
+- **Type and currency** are fixed once an account has transactions (also enforced by `tg_account_guard`).
+- **Card statements**: a cycle runs from the day after one statement date to the next. Statement balance = previous balance + purchases + other charges - payments - refunds. What is still to pay is the statement balance minus payments made after the statement date. Statements are calculated, so a late correction to an old purchase shows up in that statement.
+- **Available credit** = credit limit - amount owed; utilisation = owed / limit.
+- Only the last four digits of an account or card number are stored or shown (`•••• 1234`).

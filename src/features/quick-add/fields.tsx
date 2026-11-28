@@ -3,6 +3,7 @@
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { NativeSelect } from "@/components/ui/native-select";
+import { maskedNumber } from "@/domain/accounts";
 import type { Account, Category } from "@/domain/types";
 
 export function Field({ id, label, error, hint, children }: { id: string; label: string; error?: string; hint?: string; children: React.ReactNode }) {
@@ -50,7 +51,7 @@ export function AccountSelect({ id, accounts, value, onChange, error, placeholde
       <option value="" disabled>{placeholder}</option>
       {accounts.map((a) => (
         <option key={a.id} value={a.id}>
-          {a.name}{a.number_last4 ? ` •• ${a.number_last4}` : ""}
+          {a.name}{a.number_last4 ? ` ${maskedNumber(a.number_last4)}` : ""}
         </option>
       ))}
     </NativeSelect>

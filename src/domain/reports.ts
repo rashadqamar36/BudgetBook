@@ -35,7 +35,7 @@ export interface Ledger {
 }
 
 /** A posting joined to its live entry. */
-interface LivePosting extends Posting {
+export interface LivePosting extends Posting {
   occurred_on: IsoDate;
   type: EntryType;
 }
@@ -450,7 +450,7 @@ function daysInMonth(key: string): number {
 }
 
 /** The given day in a month, moved back to the month's last day when it is shorter. */
-function dayInMonth(key: string, day: number): IsoDate {
+export function dayInMonth(key: string, day: number): IsoDate {
   return `${key}-${String(Math.min(day, daysInMonth(key))).padStart(2, "0")}`;
 }
 

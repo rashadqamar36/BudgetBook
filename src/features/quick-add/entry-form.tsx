@@ -4,7 +4,7 @@ import { ArrowLeftRight, CreditCard, Loader2, Minus, Plus, Wallet, type LucideIc
 import { useState } from "react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
-import { formatMoney, parseAmount } from "@/domain/money";
+import { formatMoney, minorToInput, parseAmount } from "@/domain/money";
 import { isCashLike, ENTRY_LABELS } from "@/domain/reports";
 import type { Account } from "@/domain/types";
 import type { LiveLedger } from "@/features/ledger/use-ledger";
@@ -13,7 +13,7 @@ import { useSync } from "@/features/sync/sync-provider";
 import { cn } from "@/lib/utils";
 import { AccountSelect, AmountInput, CategorySelect, Field, Input } from "./fields";
 import { prepareEntry } from "./prepare";
-import { useQuickAdd, type QuickAddType } from "./store";
+import { useQuickAdd, type EntryPreset, type QuickAddType } from "./store";
 
 export const QUICK_TYPES: { type: QuickAddType; label: string; icon: LucideIcon }[] = [
   { type: "expense", label: "Expense", icon: Minus },
@@ -53,10 +53,10 @@ function usable<T extends { deleted_at: string | null; archived_at: string | nul
   return rows.filter((r) => !r.deleted_at && !r.archived_at);
 }
 
-export function EntryForm({ ledger, type }: { ledger: LiveLedger; type: QuickAddType }) {
+export function EntryForm({ ledger, type, preset }: { ledger: LiveLedger; type: QuickAddType; preset?: EntryPreset }) {
   const { write } = useSync();
   const { today, format } = useMoney();
-  const { openEntry, openAccount, close } = useQuickAdd();
+  const { switchType, openAccount, close } = useQuickAdd();
 
   const accounts = usable(ledger.accounts).filter((a) => !a.is_system).sort((a, b) => a.sort_order - b.sort_order || a.name.localeCompare(b.name));
   const cashLike = accounts.filter((a) => isCashLike(a.kind));
@@ -69,13 +69,13 @@ export function EntryForm({ ledger, type }: { ledger: LiveLedger; type: QuickAdd
   const pick = (list: Account[], key: string, avoid?: string) =>
     list.find((a) => a.id === last[key] && a.id !== avoid)?.id ?? list.find((a) => a.id !== avoid)?.id ?? "";
 
-  const [amount, setAmount] = useState("");
+  const [amount, setAmount] = useState(() => (preset?.amount ? minorToInput(preset.amount, format.decimals) : ""));
   const [date, setDate] = useState(today);
   // Empty until the person chooses; until then the last-used (or first) account is shown.
   // Worked out on every render, so an account added a moment ago is picked up.
-  const [fromChoice, setFrom] = useState("");
-  const [toChoice, setTo] = useState("");
-  const [cardChoice, setCard] = useState("");
+  const [fromChoice, setFrom] = useState(preset?.fromAccountId ?? "");
+  const [toChoice, setTo] = useState(preset?.toAccountId ?? "");
+  const [cardChoice, setCard] = useState(preset?.cardAccountId ?? "");
   const fromAccountId = fromChoice || pick(cashLike, "from");
   const toAccountId = toChoice || (type === "transfer" ? pick(cashLike, "to", fromAccountId) : pick(cashLike, "into"));
   const cardAccountId = cardChoice || pick(cards, "card");
@@ -126,7 +126,7 @@ export function EntryForm({ ledger, type }: { ledger: LiveLedger; type: QuickAdd
             role="tab"
             type="button"
             aria-selected={t === type}
-            onClick={() => openEntry(t)}
+            onClick={() => switchType(t)}
             className={cn(
               "flex h-9 shrink-0 items-center gap-1.5 rounded-full border px-3.5 text-sm font-medium text-muted-foreground transition-colors",
               t === type && "border-primary bg-primary text-primary-foreground",
@@ -147,7 +147,7 @@ export function EntryForm({ ledger, type }: { ledger: LiveLedger; type: QuickAdd
                 ? "A transfer needs two accounts. Add another account first."
                 : "Add a bank account or cash first."}
           </p>
-          <Button size="sm" onClick={openAccount}>
+          <Button size="sm" onClick={() => openAccount()}>
             <Plus /> Add account
           </Button>
         </div>

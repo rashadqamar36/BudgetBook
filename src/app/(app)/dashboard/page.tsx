@@ -104,13 +104,13 @@ export default function DashboardPage() {
             Start with the bank accounts, cash and cards you use. Your dashboard is calculated from your own transactions, so it
             fills in as you go.
           </p>
-          <Button className="mt-4" onClick={openAccount}>
+          <Button className="mt-4" onClick={() => openAccount()}>
             <Plus /> Add account
           </Button>
         </EmptyState>
       ) : (
         <>
-          <section aria-label="Balances" className="grid grid-cols-2 gap-3 md:grid-cols-3 md:gap-4">
+          <section aria-label="Balances" className="grid grid-cols-2 gap-3 md:grid-cols-3 md:gap-4 [&>*]:min-w-0">
             <div className="col-span-2 md:col-span-3">
               <NetWorthCard sheet={report.sheet} money={money} asOfLabel={report.asOf === today ? "today" : `on ${formatDay(report.asOf, "long")}`} />
             </div>
@@ -118,7 +118,7 @@ export default function DashboardPage() {
           </section>
 
           <h3 className="-mb-3 text-sm font-medium text-muted-foreground">{report.words.nowCap}</h3>
-          <section aria-label={`Income and spending ${report.words.now}`} className="grid grid-cols-2 gap-3 md:grid-cols-4 md:gap-4">
+          <section aria-label={`Income and spending ${report.words.now}`} className="grid grid-cols-2 gap-3 md:grid-cols-4 md:gap-4 [&>*]:min-w-0">
             <PeriodStats totals={report.totals} previous={report.previousTotals} previousLabel={report.words.prev} money={money} />
             <BudgetStat budget={report.budget} money={money} />
           </section>
@@ -126,7 +126,7 @@ export default function DashboardPage() {
             <p className="-mt-3 text-xs text-muted-foreground">Some lines are in another currency and are not included in these totals.</p>
           )}
 
-          <section aria-label="Charts" className="grid gap-4 lg:grid-cols-2">
+          <section aria-label="Charts" className="grid gap-4 lg:grid-cols-2 [&>*]:min-w-0">
             <IncomeVsSpendingChart months={report.months} money={money} axis={axis} />
             <SpendingPaceChart
               from={report.range.from}
@@ -140,7 +140,7 @@ export default function DashboardPage() {
             />
           </section>
 
-          <section className="grid gap-4 lg:grid-cols-2">
+          <section className="grid gap-4 lg:grid-cols-2 [&>*]:min-w-0">
             <div className="flex flex-col gap-4">
               <CategoryBreakdownCard slices={report.breakdown.slices} total={report.breakdown.total} money={money} />
               <UpcomingBills bills={report.bills} today={today} money={money} />

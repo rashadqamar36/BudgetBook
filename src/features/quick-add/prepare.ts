@@ -8,7 +8,7 @@ import { newId } from "@/domain/ids";
 import { MAX_AMOUNT } from "@/domain/money";
 import { isIsoDate, type IsoDate } from "@/domain/periods";
 import { buildPostings, validateEntry, type EntryDraft, type ValidationContext } from "@/domain/posting-rules";
-import type { Account, AccountKind, Category } from "@/domain/types";
+import type { Account, Category } from "@/domain/types";
 import type { QuickAddType } from "./store";
 
 export type Result<T> = { ok: true; value: T } | { ok: false; errors: Record<string, string> };
@@ -134,100 +134,4 @@ export function prepareEntry(input: QuickEntryInput, accounts: Account[], catego
       },
     },
   };
-}
-
-// ---------------------------------------------------------------------------
-// New account
-// ---------------------------------------------------------------------------
-
-export type NewAccountKind = Extract<AccountKind, "bank" | "savings" | "current" | "cash" | "credit_card">;
-
-export interface NewAccountInput {
-  kind: NewAccountKind;
-  name: string;
-  institution?: string;
-  last4?: string;
-  currency: string;
-  openingDate: IsoDate;
-  /** What the account holds today, or for a card what is owed. Minor units; null = empty field. */
-  openingBalance: number | null;
-  /** Credit cards only */
-  creditLimit?: number | null;
-  statementDay?: number | null;
-  dueDay?: number | null;
-}
-
-function day(v: number | null | undefined): boolean {
-  return v != null && Number.isInteger(v) && v >= 1 && v <= 31;
-}
-
-/** An account, its card details if it is a card, and its opening balance entry. */
-export function prepareAccount(input: NewAccountInput, equityAccountId: string | null, existing: Account[]): Result<{ id: string; writes: LocalWrite[] }> {
-  const errors: Record<string, string> = {};
-  const name = input.name.trim();
-  if (!name) errors.name = "Give the account a name.";
-  else if (name.length > 80) errors.name = "Keep the name under 80 characters.";
-  else if (existing.some((a) => !a.deleted_at && a.name.trim().toLowerCase() === name.toLowerCase())) errors.name = "You already have an account with this name.";
-  const last4 = (input.last4 ?? "").trim();
-  if (last4 && !/^\d{4}$/.test(last4)) errors.last4 = "Enter exactly the last 4 digits, or leave it empty.";
-  if (!isIsoDate(input.openingDate)) errors.openingDate = "Choose a valid date.";
-  if (input.openingBalance != null && input.openingBalance > MAX_AMOUNT) errors.openingBalance = "That amount is too large.";
-  const isCard = input.kind === "credit_card";
-  if (isCard) {
-    if (input.creditLimit != null && (input.creditLimit < 0 || input.creditLimit > MAX_AMOUNT)) errors.creditLimit = "Enter a valid limit.";
-    if (!day(input.statementDay)) errors.statementDay = "Enter the statement day, 1 to 31.";
-    if (!day(input.dueDay)) errors.dueDay = "Enter the payment due day, 1 to 31.";
-  }
-  const opening = input.openingBalance ?? 0;
-  if (opening !== 0 && !equityAccountId) {
-    errors.form = "Your account is still being set up. Connect to the internet once, then try again.";
-  }
-  if (Object.keys(errors).length) return { ok: false, errors };
-
-  const id = newId();
-  const sortOrder = existing.reduce((m, a) => Math.max(m, a.sort_order ?? 0), 0) + 1;
-  const writes: LocalWrite[] = [
-    {
-      entity: "accounts",
-      id,
-      op: "upsert",
-      data: {
-        kind: input.kind,
-        name,
-        institution_name: trimmed(input.institution, 80),
-        number_last4: last4 || null,
-        currency: input.currency,
-        opening_date: input.openingDate,
-        sort_order: sortOrder,
-        archived_at: null,
-      },
-    },
-  ];
-  if (isCard) {
-    writes.push({
-      entity: "credit_card_details",
-      id,
-      op: "upsert",
-      data: {
-        credit_limit: input.creditLimit ?? 0,
-        statement_day: input.statementDay!,
-        due_day: input.dueDay!,
-        due_days_after_statement: null,
-        last4: last4 || null,
-      },
-    });
-  }
-  if (opening !== 0) {
-    // Owning money is a debit on an asset; owing on a card is a credit.
-    const amount = isCard ? -opening : opening;
-    const postings = buildPostings({ type: "opening_balance", accountId: id, equityAccountId: equityAccountId!, amount }, input.currency);
-    const entryId = newId();
-    writes.push({
-      entity: "journal_entries",
-      id: entryId,
-      op: "upsert",
-      data: { type: "opening_balance", occurred_on: input.openingDate, description: `Opening balance`, status: "posted", postings },
-    });
-  }
-  return { ok: true, value: { id, writes } };
 }
