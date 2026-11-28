@@ -99,7 +99,7 @@ export function AccountDetail({ id }: { id: string }) {
       setConfirmArchive(true);
       return;
     }
-    await write(prepareArchive(account, !archived));
+    await write(prepareArchive(account, !archived, today));
     setConfirmArchive(false);
     toast.success(archived ? `${account.name} restored` : `${account.name} archived`);
   };
