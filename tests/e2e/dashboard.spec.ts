@@ -95,11 +95,12 @@ test("dashboard figures come from the ledger and survive a round trip to the ser
   await expect(await syncBadge(page)).toContainText("Synced", { timeout: 20_000 });
 
   await page.getByRole("link", { name: "Settings" }).filter({ visible: true }).first().click();
+  // signing out wipes the device copy and then reloads the sign-in page; wait for that
+  // full page load (the client-side redirect before it fires no load event)
+  const reloaded = page.waitForEvent("load");
   await page.getByRole("button", { name: "Sign out" }).click();
+  await reloaded;
   await expect(page).toHaveURL(/\/sign-in\/$/);
-  // signing out wipes the device copy and reloads; start from a clean page load
-  await page.waitForLoadState("load");
-  await page.goto("/sign-in/");
   await page.getByLabel("Email").fill(email);
   await page.getByLabel("Password").fill(PASSWORD);
   await page.getByRole("button", { name: "Sign in" }).click();
