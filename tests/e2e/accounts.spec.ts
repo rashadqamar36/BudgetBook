@@ -110,10 +110,12 @@ test("accounts and credit cards stay in step with the ledger", async ({ page, br
   // Round trip through the server
   await expect(page.getByRole("link", { name: "Sync status" }).filter({ visible: true }).first()).toContainText("Synced", { timeout: 20_000 });
   await visible(page, "Settings").click();
+  // signing out wipes the device copy and then reloads the sign-in page; wait for that
+  // full page load (the client-side redirect before it fires no load event)
+  const reloaded = page.waitForEvent("load");
   await page.getByRole("button", { name: "Sign out" }).click();
+  await reloaded;
   await expect(page).toHaveURL(/\/sign-in\/$/);
-  await page.waitForLoadState("load");
-  await page.goto("/sign-in/");
   await page.getByLabel("Email").fill(email);
   await page.getByLabel("Password").fill(PASSWORD);
   await page.getByRole("button", { name: "Sign in" }).click();
