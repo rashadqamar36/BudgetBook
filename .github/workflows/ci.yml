@@ -40,7 +40,7 @@ jobs:
       - uses: actions/checkout@v4
       - uses: supabase/setup-cli@v1
         with:
-          version: latest
+          version: 3.4.0 # same as the devDependency; "latest" asks the GitHub API and can be rate limited
       - run: supabase db start
       - run: supabase test db
 
@@ -57,7 +57,7 @@ jobs:
           cache: pnpm
       - uses: supabase/setup-cli@v1
         with:
-          version: latest
+          version: 3.4.0 # same as the devDependency; "latest" asks the GitHub API and can be rate limited
       - run: pnpm install --frozen-lockfile
       - run: supabase start -x realtime,imgproxy,studio,edge-runtime,logflare,vector,supavisor
       - name: Point the app at local Supabase
