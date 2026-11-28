@@ -36,11 +36,20 @@ test("a change made offline syncs when the connection returns", async ({ page, c
   await page.getByRole("button", { name: "Save", exact: true }).click();
   await expect(badge).toContainText(/Offline, 1 pending|1 pending/);
 
-  // reload with no network: the app shell comes from the service worker, data from IndexedDB
+  // reload with no network: the app shell comes from the service worker, data from IndexedDB.
+  // Playwright's WebKit cannot load any page, service worker included, while the context
+  // is offline ("WebKit encountered an internal error"), so there the server is made
+  // unreachable instead: the page still has to come back with the unsent change from
+  // IndexedDB and nothing from the server.
+  if (browserName === "webkit") {
+    await context.route("http://127.0.0.1:54321/**", (route) => route.abort("internetdisconnected"));
+    await context.setOffline(false);
+  }
   await page.reload();
   await expect(page.getByLabel("Your name")).toHaveValue("Offline Tester");
   await expect(page.getByRole("link", { name: "Sync status" }).first()).toContainText("pending");
 
+  await context.unrouteAll();
   await context.setOffline(false);
   await page.evaluate(() => window.dispatchEvent(new Event("online")));
   await expect(page.getByRole("link", { name: "Sync status" }).first()).toContainText("Synced", { timeout: 20_000 });
