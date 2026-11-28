@@ -38,18 +38,27 @@ test("a change made offline syncs when the connection returns", async ({ page, c
 
   // reload with no network: the app shell comes from the service worker, data from IndexedDB.
   // Playwright's WebKit cannot load any page, service worker included, while the context
-  // is offline ("WebKit encountered an internal error"), so there the server is made
-  // unreachable instead: the page still has to come back with the unsent change from
-  // IndexedDB and nothing from the server.
+  // is offline ("WebKit encountered an internal error"), and its request routing does not
+  // see fetches from a page a service worker controls. So on WebKit the page reloads
+  // online but every call to the server fails, as it would with no connection: the page
+  // must still come back with the unsent change from IndexedDB.
   if (browserName === "webkit") {
-    await context.route("http://127.0.0.1:54321/**", (route) => route.abort("internetdisconnected"));
+    await context.addInitScript((api) => {
+      const realFetch = window.fetch.bind(window);
+      window.fetch = (input, init) => {
+        const url = typeof input === "string" ? input : input instanceof URL ? input.href : input.url;
+        if (localStorage.getItem("e2e-server-down") && url.startsWith(api)) return Promise.reject(new TypeError("Load failed"));
+        return realFetch(input, init);
+      };
+    }, new URL(process.env.NEXT_PUBLIC_SUPABASE_URL ?? "http://127.0.0.1:54321").origin);
+    await page.evaluate(() => localStorage.setItem("e2e-server-down", "1"));
     await context.setOffline(false);
   }
   await page.reload();
   await expect(page.getByLabel("Your name")).toHaveValue("Offline Tester");
   await expect(page.getByRole("link", { name: "Sync status" }).first()).toContainText("pending");
 
-  await context.unrouteAll();
+  await page.evaluate(() => localStorage.removeItem("e2e-server-down"));
   await context.setOffline(false);
   await page.evaluate(() => window.dispatchEvent(new Event("online")));
   await expect(page.getByRole("link", { name: "Sync status" }).first()).toContainText("Synced", { timeout: 20_000 });
