@@ -3,6 +3,8 @@ import { ProfileSection } from "@/features/settings/profile-section";
 import { SyncCenter } from "@/features/sync/sync-center";
 import { ThemeToggle } from "@/components/shared/theme-toggle";
 import { Card, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { ChevronRight, Tags } from "lucide-react";
+import Link from "next/link";
 
 export default function SettingsPage() {
   return (
@@ -15,6 +17,16 @@ export default function SettingsPage() {
         </CardHeader>
         <ThemeToggle />
       </Card>
+      <Link href="/settings/categories/" className="block">
+        <Card className="flex-row items-center gap-3 transition-colors hover:bg-accent/40">
+          <span className="grid size-10 place-items-center rounded-xl bg-accent text-accent-foreground"><Tags className="size-5" /></span>
+          <div className="min-w-0 flex-1">
+            <p className="text-base font-semibold">Categories</p>
+            <p className="text-sm text-muted-foreground">Add your own, group them, archive the ones you do not use.</p>
+          </div>
+          <ChevronRight className="size-5 text-muted-foreground" />
+        </Card>
+      </Link>
       <SyncCenter />
       <AccountSection />
     </div>

@@ -8,7 +8,8 @@ import { newId } from "@/domain/ids";
 import { MAX_AMOUNT } from "@/domain/money";
 import { isIsoDate, type IsoDate } from "@/domain/periods";
 import { buildPostings, validateEntry, type EntryDraft, type ValidationContext } from "@/domain/posting-rules";
-import type { Account, Category } from "@/domain/types";
+import { isPaymentMethod, samePostings } from "@/domain/transactions";
+import type { Account, Category, JournalEntry, Posting } from "@/domain/types";
 import type { QuickAddType } from "./store";
 
 export type Result<T> = { ok: true; value: T } | { ok: false; errors: Record<string, string> };
@@ -24,6 +25,18 @@ export interface QuickEntryInput {
   categoryId?: string;
   description?: string;
   notes?: string;
+  /** Income: who paid. Stored as payee_or_source. */
+  source?: string;
+  /** Transfers and payments: a bank or receipt reference */
+  reference?: string;
+  /** Expenses: how it was paid (a PAYMENT_METHODS key) */
+  paymentMethod?: string;
+}
+
+/** The saved entry being edited, so only what changed is sent. */
+export interface ExistingEntry {
+  entry: JournalEntry;
+  postings: Posting[];
 }
 
 export function validationContext(accounts: Account[], categories: Category[]): ValidationContext {
@@ -52,12 +65,26 @@ function primaryAccount(input: QuickEntryInput): string | undefined {
   }
 }
 
-export function prepareEntry(input: QuickEntryInput, accounts: Account[], categories: Category[]): Result<{ id: string; write: LocalWrite }> {
+/**
+ * Validate a new entry (existing = undefined) or an edit. For an edit the write
+ * carries only the fields that changed, and the postings only if the money moved,
+ * so an edit never overwrites another device's change to other fields. The write
+ * is null when nothing changed.
+ */
+export function prepareEntry(
+  input: QuickEntryInput,
+  accounts: Account[],
+  categories: Category[],
+  existing?: ExistingEntry,
+): Result<{ id: string; write: LocalWrite | null }> {
   const errors: Record<string, string> = {};
   if (input.amount == null) errors.amount = "Enter an amount, for example 1,250.50.";
   else if (input.amount <= 0) errors.amount = "The amount must be more than zero.";
   else if (input.amount > MAX_AMOUNT) errors.amount = "That amount is too large.";
   if (!isIsoDate(input.date)) errors.date = "Choose a valid date.";
+  if (input.paymentMethod && !isPaymentMethod(input.paymentMethod)) errors.paymentMethod = "Choose how you paid.";
+  if ((input.source ?? "").trim().length > 120) errors.source = "Keep this under 120 characters.";
+  if ((input.reference ?? "").trim().length > 120) errors.reference = "Keep the reference under 120 characters.";
 
   const need = (field: keyof QuickEntryInput, message: string) => {
     if (!input[field]) errors[field] = message;
@@ -111,27 +138,29 @@ export function prepareEntry(input: QuickEntryInput, accounts: Account[], catego
   } catch (e) {
     return { ok: false, errors: { form: e instanceof Error ? e.message : "This transaction is not valid." } };
   }
+  // An edit may keep an account or category that was archived after the entry's date.
   const problems = validateEntry({ type: input.type, occurred_on: input.date }, postings, validationContext(accounts, categories));
   if (problems.length) return { ok: false, errors: { form: problems.join(" ") } };
 
-  const id = newId();
-  return {
-    ok: true,
-    value: {
-      id,
-      write: {
-        entity: "journal_entries",
-        id,
-        op: "upsert",
-        data: {
-          type: input.type,
-          occurred_on: input.date,
-          description: trimmed(input.description, 200),
-          notes: trimmed(input.notes, 2000),
-          status: "posted",
-          postings,
-        },
-      },
-    },
+  const fields: Record<string, unknown> = {
+    type: input.type,
+    occurred_on: input.date,
+    description: trimmed(input.description, 200),
+    notes: trimmed(input.notes, 2000),
+    payee_or_source: input.type === "income" ? trimmed(input.source, 120) : null,
+    reference: input.type === "transfer" || input.type === "card_payment" ? trimmed(input.reference, 120) : null,
+    payment_method: input.type === "expense" && input.paymentMethod ? input.paymentMethod : null,
+    status: "posted",
   };
+
+  if (!existing) {
+    const id = newId();
+    return { ok: true, value: { id, write: { entity: "journal_entries", id, op: "upsert", data: { ...fields, postings } } } };
+  }
+
+  const id = existing.entry.id;
+  const current = existing.entry as unknown as Record<string, unknown>;
+  const data: Record<string, unknown> = Object.fromEntries(Object.entries(fields).filter(([k, v]) => (current[k] ?? null) !== (v ?? null)));
+  if (!samePostings(existing.postings, postings)) data.postings = postings;
+  return { ok: true, value: { id, write: Object.keys(data).length ? { entity: "journal_entries", id, op: "upsert", data } : null } };
 }

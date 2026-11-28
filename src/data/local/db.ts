@@ -71,6 +71,27 @@ export interface LocalConflict {
   created_at: string;
 }
 
+/**
+ * A receipt file kept on the device (local only, never synced as a row). New files
+ * wait here until the sync engine uploads them to the private receipts bucket;
+ * only then is their attachment row sent. Downloaded receipts are cached here too,
+ * so they open offline.
+ */
+export interface LocalFile {
+  /** Same id as the attachment row */
+  id: string;
+  entry_id: string;
+  storage_path: string;
+  mime_type: string;
+  size_bytes: number;
+  name: string | null;
+  blob: Blob | null;
+  /** upload: waiting to upload; uploaded: on the server (blob is a cache); remove: delete from storage; failed: upload refused */
+  status: "upload" | "uploaded" | "remove" | "failed";
+  error?: string;
+  created_at: string;
+}
+
 export interface MetaRow {
   key: string;
   value: unknown;
@@ -89,6 +110,7 @@ export class BudgetBookDB extends Dexie {
   attachments!: Table<LocalRow, string>;
   budgets!: Table<LocalRow, string>;
   card_statements!: Table<LocalRow, string>;
+  files!: Table<LocalFile, string>;
   outbox!: Table<OutboxItem, number>;
   conflicts!: Table<LocalConflict, string>;
   meta!: Table<MetaRow, string>;
@@ -113,6 +135,8 @@ export class BudgetBookDB extends Dexie {
       conflicts: "id, entity_id",
       meta: "key",
     });
+    // v2: receipt files waiting to upload or cached for offline viewing
+    this.version(2).stores({ files: "id, entry_id, status" });
   }
 
   table_(entity: SyncedEntity): Table<LocalRow, string> {

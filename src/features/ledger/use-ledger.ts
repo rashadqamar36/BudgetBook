@@ -4,7 +4,7 @@ import { useLiveQuery } from "dexie-react-hooks";
 import { useMemo } from "react";
 import type { LocalMeta } from "@/data/local/db";
 import { livePostings, type Ledger } from "@/domain/reports";
-import type { Account, Budget, Category, CreditCardDetails, JournalEntry, RecurringRule } from "@/domain/types";
+import type { Account, Attachment, Budget, Category, CreditCardDetails, JournalEntry, RecurringRule } from "@/domain/types";
 import { useSync } from "@/features/sync/sync-provider";
 
 export interface LiveLedger extends Ledger {
@@ -13,6 +13,7 @@ export interface LiveLedger extends Ledger {
   accountsById: Map<string, Account>;
   categoriesById: Map<string, Category>;
   equityAccountId: string | null;
+  attachments: (Attachment & LocalMeta)[];
 }
 
 /**
@@ -24,8 +25,8 @@ export function useLedger(): LiveLedger | undefined {
   const { db } = useSync();
   const raw = useLiveQuery(async () => {
     if (!db) return null;
-    return db.transaction("r", [db.accounts, db.categories, db.journal_entries, db.postings, db.budgets, db.credit_card_details, db.recurring_rules], async () => {
-      const [accounts, categories, entries, postings, budgets, cards, rules] = await Promise.all([
+    return db.transaction("r", [db.accounts, db.categories, db.journal_entries, db.postings, db.budgets, db.credit_card_details, db.recurring_rules, db.attachments], async () => {
+      const [accounts, categories, entries, postings, budgets, cards, rules, attachments] = await Promise.all([
         db.accounts.toArray(),
         db.categories.toArray(),
         db.journal_entries.toArray(),
@@ -33,6 +34,7 @@ export function useLedger(): LiveLedger | undefined {
         db.budgets.toArray(),
         db.credit_card_details.toArray(),
         db.recurring_rules.toArray(),
+        db.attachments.toArray(),
       ]);
       return {
         accounts,
@@ -43,6 +45,7 @@ export function useLedger(): LiveLedger | undefined {
         budgets: budgets as unknown as Budget[],
         cards: cards as unknown as CreditCardDetails[],
         rules: rules as unknown as RecurringRule[],
+        attachments: (attachments as unknown as (Attachment & LocalMeta)[]).filter((a) => !a.deleted_at),
       };
     });
   }, [db]);

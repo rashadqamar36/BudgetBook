@@ -10,6 +10,7 @@ const TITLES: Record<string, string> = {
   "/transactions/": "Activity",
   "/budgets/": "Budgets",
   "/settings/": "Settings",
+  "/settings/categories/": "Categories",
 };
 
 export default function AppLayout({ children }: { children: React.ReactNode }) {

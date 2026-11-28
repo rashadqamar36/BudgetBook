@@ -5,7 +5,7 @@ import { create } from "zustand";
 import { openUserDatabase, type BudgetBookDB } from "@/data/local/db";
 import { writeLocal, type LocalWrite } from "@/data/local/mutations";
 import { supabase } from "@/data/remote/supabase";
-import { SupabaseSyncTransport } from "@/data/remote/sync-transport";
+import { SupabaseFileTransport, SupabaseSyncTransport } from "@/data/remote/sync-transport";
 import { SyncEngine, type SyncSnapshot } from "@/data/sync/engine";
 import { newId } from "@/domain/ids";
 import { useAuth } from "@/features/auth/auth-provider";
@@ -60,8 +60,12 @@ export function SyncProvider({ children }: { children: ReactNode }) {
   const handles = useMemo(() => {
     if (!userId) return null;
     const db = openUserDatabase(userId);
-    const engine = new SyncEngine(db, new SupabaseSyncTransport(supabase()), deviceId(), (snap) =>
-      useSyncStatus.setState(snap),
+    const engine = new SyncEngine(
+      db,
+      new SupabaseSyncTransport(supabase()),
+      deviceId(),
+      (snap) => useSyncStatus.setState(snap),
+      new SupabaseFileTransport(supabase()),
     );
     return { db, engine };
   }, [userId]);

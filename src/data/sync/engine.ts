@@ -2,7 +2,9 @@ import type { BudgetBookDB, LocalRow, OutboxItem, SyncedEntity } from "@/data/lo
 import type { Posting } from "@/domain/types";
 import {
   AuthRequiredError,
+  FileRefusedError,
   OfflineError,
+  type FileTransport,
   type PullChange,
   type PushResult,
   type SyncTransport,
@@ -39,6 +41,7 @@ export class SyncEngine {
     private readonly transport: SyncTransport,
     private readonly deviceId: string,
     private readonly onChange: (snapshot: SyncSnapshot) => void = () => {},
+    private readonly files: FileTransport | null = null,
   ) {}
 
   /** Run one sync. Concurrent calls share the run in progress and queue one more. */
@@ -76,7 +79,9 @@ export class SyncEngine {
     try {
       // anything left "sending" by a closed tab goes back in the queue
       await this.db.outbox.where("status").equals("sending").modify({ status: "pending" });
-      await this.push();
+      const waiting = await this.uploadFiles();
+      await this.push(waiting);
+      await this.removeFiles();
       await this.pull();
       await this.db.setMeta("last_synced_at", new Date().toISOString());
       const snap = await this.snapshot("idle");
@@ -95,10 +100,11 @@ export class SyncEngine {
   // ---------------------------------------------------------------------------
   // Push
   // ---------------------------------------------------------------------------
-  private async push(): Promise<void> {
+  private async push(waiting: Set<string> = new Set()): Promise<void> {
     for (;;) {
       const batch = await this.db.outbox.where("status").equals("pending").sortBy("seq");
-      const items = batch.slice(0, PUSH_BATCH);
+      // an attachment row waits until its file is in storage
+      const items = batch.filter((i) => !(i.entity === "attachments" && i.op === "upsert" && waiting.has(i.row_id))).slice(0, PUSH_BATCH);
       if (items.length === 0) return;
 
       await this.db.outbox.bulkUpdate(items.map((i) => ({ key: i.seq!, changes: { status: "sending" as const } })));
@@ -194,6 +200,67 @@ export class SyncEngine {
   private async restoreFromServer(entity: SyncedEntity, ids: string[]): Promise<void> {
     const rows = await this.transport.fetchRows(entity, ids);
     await this.storeServerRows(rows.map((row) => ({ entity, change_seq: Number(row.change_seq ?? 0), row })), true);
+  }
+
+  // ---------------------------------------------------------------------------
+  // Receipt files
+  // ---------------------------------------------------------------------------
+
+  /** Upload files waiting on this device. Returns the ids still not in storage. */
+  private async uploadFiles(): Promise<Set<string>> {
+    const waiting = new Set<string>();
+    const queued = await this.db.files.where("status").anyOf("upload", "failed").toArray();
+    if (!this.files) return waiting;
+    for (const f of queued) {
+      if (f.status === "failed" || !f.blob) {
+        waiting.add(f.id);
+        continue;
+      }
+      try {
+        await this.files.upload(f.storage_path, f.blob, f.mime_type);
+        await this.db.files.update(f.id, { status: "uploaded", error: undefined });
+      } catch (err) {
+        if (err instanceof FileRefusedError) {
+          await this.db.files.update(f.id, { status: "failed", error: err.message });
+          waiting.add(f.id);
+          continue;
+        }
+        if (err instanceof OfflineError || err instanceof AuthRequiredError) throw err; // try again next sync
+        // a passing server problem: keep the file queued, let everything else sync
+        await this.db.files.update(f.id, { error: err instanceof Error ? err.message : String(err) });
+        waiting.add(f.id);
+      }
+    }
+    return waiting;
+  }
+
+  /** Delete files of removed receipts from storage. */
+  private async removeFiles(): Promise<void> {
+    if (!this.files) return;
+    const gone = await this.db.files.where("status").equals("remove").toArray();
+    if (!gone.length) return;
+    await this.files.remove(gone.map((f) => f.storage_path));
+    await this.db.files.bulkDelete(gone.map((f) => f.id));
+  }
+
+  /** A receipt's file: from the device if it is here, else downloaded once and kept for offline use. */
+  async receiptFile(attachment: { id: string; entry_id: string; storage_path: string; mime_type: string; size_bytes: number }): Promise<Blob> {
+    const local = await this.db.files.get(attachment.id);
+    if (local?.blob) return local.blob;
+    if (!this.files) throw new OfflineError();
+    const blob = await this.files.download(attachment.storage_path);
+    await this.db.files.put({
+      id: attachment.id,
+      entry_id: attachment.entry_id,
+      storage_path: attachment.storage_path,
+      mime_type: attachment.mime_type,
+      size_bytes: attachment.size_bytes,
+      name: null,
+      blob,
+      status: "uploaded",
+      created_at: new Date().toISOString(),
+    });
+    return blob;
   }
 
   // ---------------------------------------------------------------------------

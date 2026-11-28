@@ -16,8 +16,9 @@ Architecture and the full plan: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
 | 1 | Architecture | Approved |
 | 2 | Project setup, Supabase schema and security, auth, offline data layer and sync engine, PWA | Done |
 | 3 | Dashboard, navigation, Quick Add, light and dark mode | Done |
-| 4 | Bank accounts, cash wallets and credit cards | **This release** |
-| 5 to 9 | Transactions, budgets and recurring, reports, sync hardening, release | Planned |
+| 4 | Bank accounts, cash wallets and credit cards | Done |
+| 5 | Income, expenses, transfers, transaction history, custom categories, receipts | **This release** |
+| 6 to 9 | Budgets and recurring, reports, sync hardening, release | Planned |
 
 ## Tech stack
 

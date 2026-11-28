@@ -36,6 +36,22 @@ export interface SyncTransport {
   fetchRows(entity: SyncedEntity, ids: string[]): Promise<PullChange["row"][]>;
 }
 
+/** Receipt files in private storage. Paths always start with the user's id. */
+export interface FileTransport {
+  /** Upload once; uploading a path that already exists counts as done. */
+  upload(path: string, blob: Blob, contentType: string): Promise<void>;
+  remove(paths: string[]): Promise<void>;
+  download(path: string): Promise<Blob>;
+}
+
+/** Thrown when the server refuses a file for good (type, size); retrying will not help. */
+export class FileRefusedError extends Error {
+  constructor(message: string) {
+    super(message);
+    this.name = "FileRefusedError";
+  }
+}
+
 /** Thrown by a transport when the session is missing or expired. */
 export class AuthRequiredError extends Error {
   constructor(message = "Sign in again to sync") {

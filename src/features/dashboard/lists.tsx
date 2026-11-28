@@ -1,6 +1,6 @@
 "use client";
 
-import { ArrowDownLeft, ArrowLeftRight, ArrowUpRight, CalendarClock, CircleAlert, CloudUpload, CreditCard, Plus } from "lucide-react";
+import { CalendarClock, CircleAlert, CreditCard, Plus } from "lucide-react";
 import Link from "next/link";
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -9,6 +9,7 @@ import type { EntrySummary, UpcomingBill } from "@/domain/reports";
 import { accountClassOf, type Account, type CreditCardDetails } from "@/domain/types";
 import { AccountRow } from "@/features/accounts/account-row";
 import { useQuickAdd } from "@/features/quick-add/store";
+import { dayHeading, EntryItem, groupByDay } from "@/features/transactions/entry-item";
 import { cn } from "@/lib/utils";
 
 type Fmt = (minor: number) => string;
@@ -96,25 +97,10 @@ export function UpcomingBills({ bills, today, money }: { bills: UpcomingBill[]; 
   );
 }
 
-const DIRECTION_ICON = { in: ArrowDownLeft, out: ArrowUpRight, move: ArrowLeftRight } as const;
-
-function dayHeading(date: IsoDate, today: IsoDate) {
-  const d = daysBetween(date, today);
-  if (d === 0) return "Today";
-  if (d === 1) return "Yesterday";
-  if (d === -1) return "Tomorrow";
-  return formatDay(date, "long");
-}
-
 /** Latest transactions as a timeline, grouped by day. */
 export function RecentActivity({ items, today, money, title = "Recent activity", showAll = true }: { items: EntrySummary[]; today: IsoDate; money: Fmt; title?: string; showAll?: boolean }) {
   const openEntry = useQuickAdd((s) => s.openEntry);
-  const groups: { date: IsoDate; items: EntrySummary[] }[] = [];
-  for (const item of items) {
-    const g = groups[groups.length - 1];
-    if (g && g.date === item.date) g.items.push(item);
-    else groups.push({ date: item.date, items: [item] });
-  }
+  const groups = groupByDay(items);
   return (
     <SectionCard
       title={title}
@@ -139,36 +125,9 @@ export function RecentActivity({ items, today, money, title = "Recent activity",
             <li key={g.date}>
               <p className="mb-1 text-xs font-medium text-muted-foreground">{dayHeading(g.date, today)}</p>
               <ul className="-mx-2 flex flex-col">
-                {g.items.map((e) => {
-                  const Icon = DIRECTION_ICON[e.direction];
-                  return (
-                    <li key={e.id} className="flex items-center gap-3 rounded-xl px-2 py-2">
-                      <span
-                        className={cn(
-                          "grid size-9 shrink-0 place-items-center rounded-xl bg-secondary text-secondary-foreground",
-                          e.direction === "in" && "bg-success/12 text-success",
-                        )}
-                      >
-                        <Icon className="size-4" />
-                      </span>
-                      <div className="min-w-0 flex-1">
-                        <p className="truncate text-sm font-medium">{e.title}</p>
-                        <p className="truncate text-xs text-muted-foreground">{e.detail}</p>
-                      </div>
-                      <div className="shrink-0 text-right">
-                        <p className={cn("text-sm font-semibold tabular-nums", e.direction === "in" && "text-success")}>
-                          {e.direction === "in" ? "+" : e.direction === "out" ? "−" : ""}
-                          {money(e.amount)}
-                        </p>
-                        {e.pending && (
-                          <p className="flex items-center justify-end gap-1 text-[11px] text-muted-foreground">
-                            <CloudUpload className="size-3" /> Not synced
-                          </p>
-                        )}
-                      </div>
-                    </li>
-                  );
-                })}
+                {g.items.map((e) => (
+                  <EntryItem key={e.id} entry={e} money={money} />
+                ))}
               </ul>
             </li>
           ))}

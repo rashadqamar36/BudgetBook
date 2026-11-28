@@ -181,3 +181,12 @@ export interface Budget extends SyncedRow {
   amount: number;
   alert_at_pct: number;
 }
+
+export interface Attachment extends SyncedRow {
+  entry_id: string;
+  /** <user id>/<entry id>/<attachment id>.<ext> in the private receipts bucket */
+  storage_path: string;
+  mime_type: string;
+  size_bytes: number;
+  sha256: string | null;
+}

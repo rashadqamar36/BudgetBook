@@ -3,7 +3,7 @@ import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { BudgetBookDB, type SyncedEntity } from "@/data/local/db";
 import { writeLocal } from "@/data/local/mutations";
 import { SyncEngine } from "../engine";
-import { OfflineError, type PullChange, type PushMutation, type PushResult, type SyncTransport } from "../types";
+import { FileRefusedError, OfflineError, type FileTransport, type PullChange, type PushMutation, type PushResult, type SyncTransport } from "../types";
 
 /** A tiny in-memory stand-in for sync_push / sync_pull with the same rules. */
 class FakeServer implements SyncTransport {
@@ -203,5 +203,92 @@ describe("SyncEngine", () => {
     expect(await db.accounts.count()).toBe(3);
     expect(await db.postings.where("entry_id").equals(ENTRY).count()).toBe(2);
     expect(await db.getMeta("pull_cursor", 0)).toBe(4);
+  });
+});
+
+/** Storage stand-in: records uploads and removals; can be offline or refuse a file. */
+class FakeStorage implements FileTransport {
+  files = new Map<string, Blob>();
+  offline = false;
+  refuse = false;
+  async upload(path: string, blob: Blob) {
+    if (this.offline) throw new OfflineError();
+    if (this.refuse) throw new FileRefusedError("mime type not supported");
+    this.files.set(path, blob);
+  }
+  async remove(paths: string[]) {
+    if (this.offline) throw new OfflineError();
+    for (const p of paths) this.files.delete(p);
+  }
+  async download(path: string) {
+    const b = this.files.get(path);
+    if (!b) throw new Error("not found");
+    return b;
+  }
+}
+
+describe("SyncEngine receipts", () => {
+  const ATT = "0190a000-0000-7000-8000-000000000009";
+  const PATH = `u/${ENTRY}/${ATT}.jpg`;
+  let storage: FakeStorage;
+
+  beforeEach(() => {
+    storage = new FakeStorage();
+    engine = new SyncEngine(db, server, "device-1", () => {}, storage);
+  });
+
+  async function queueReceipt() {
+    await db.files.put({ id: ATT, entry_id: ENTRY, storage_path: PATH, mime_type: "image/jpeg", size_bytes: 3, name: "r.jpg", blob: new Blob(["abc"]), status: "upload", created_at: "" });
+    await writeLocal(db, { entity: "attachments", op: "upsert", id: ATT, data: { entry_id: ENTRY, storage_path: PATH, mime_type: "image/jpeg", size_bytes: 3 } });
+  }
+
+  it("uploads the file first, then sends the attachment row", async () => {
+    await queueReceipt();
+    const snap = await engine.sync();
+    expect(snap.pending).toBe(0);
+    expect(storage.files.has(PATH)).toBe(true);
+    expect(server.rows.get(ATT)?.storage_path).toBe(PATH);
+    expect((await db.files.get(ATT))?.status).toBe("uploaded");
+  });
+
+  it("a refused file holds back only its row; everything else still syncs", async () => {
+    storage.refuse = true;
+    await queueReceipt();
+    await writeLocal(db, { entity: "accounts", op: "upsert", id: ACC, data: { kind: "cash", name: "Wallet" } });
+    const snap = await engine.sync();
+    expect(server.rows.has(ACC)).toBe(true);
+    expect(server.rows.has(ATT)).toBe(false);
+    expect(snap.pending).toBe(1);
+    expect(await db.files.get(ATT)).toMatchObject({ status: "failed", error: "mime type not supported" });
+  });
+
+  it("offline: nothing is lost, and the next sync uploads", async () => {
+    storage.offline = true;
+    await queueReceipt();
+    expect((await engine.sync()).state).toBe("offline");
+    expect(server.rows.has(ATT)).toBe(false);
+    storage.offline = false;
+    await engine.sync();
+    expect(storage.files.has(PATH)).toBe(true);
+    expect(server.rows.has(ATT)).toBe(true);
+  });
+
+  it("a removed receipt is deleted from storage after sync", async () => {
+    await queueReceipt();
+    await engine.sync();
+    await db.files.update(ATT, { status: "remove", blob: null });
+    await writeLocal(db, { entity: "attachments", op: "delete", id: ATT });
+    await engine.sync();
+    expect(storage.files.has(PATH)).toBe(false);
+    expect(server.rows.get(ATT)?.deleted_at).toBeTruthy();
+    expect(await db.files.get(ATT)).toBeUndefined();
+  });
+
+  it("a receipt from another device is downloaded once and then kept for offline use", async () => {
+    storage.files.set(PATH, new Blob(["xyz"]));
+    const blob = await engine.receiptFile({ id: ATT, entry_id: ENTRY, storage_path: PATH, mime_type: "image/jpeg", size_bytes: 3 });
+    expect(await blob.text()).toBe("xyz");
+    storage.files.clear();
+    expect(await (await engine.receiptFile({ id: ATT, entry_id: ENTRY, storage_path: PATH, mime_type: "image/jpeg", size_bytes: 3 })).text()).toBe("xyz");
   });
 });
