@@ -8,6 +8,7 @@ import { NativeSelect } from "@/components/ui/native-select";
 import type { CategoryKind } from "@/domain/types";
 import { ACCOUNT_COLORS } from "@/features/accounts/appearance";
 import type { LiveLedger } from "@/features/ledger/use-ledger";
+import { useMoney } from "@/features/profile/use-money";
 import { Field, Input } from "@/features/quick-add/fields";
 import { useQuickAdd } from "@/features/quick-add/store";
 import { useSync } from "@/features/sync/sync-provider";
@@ -21,6 +22,7 @@ export const CATEGORY_KIND_LABELS: Record<CategoryKind, string> = { expense: "Sp
 export function CategoryForm({ ledger, categoryId, kindHint }: { ledger: LiveLedger; categoryId?: string; kindHint?: CategoryKind }) {
   const { write } = useSync();
   const close = useQuickAdd((s) => s.close);
+  const { today } = useMoney();
   const existing = categoryId ? ledger.categoriesById.get(categoryId) ?? null : null;
 
   const [kind, setKind] = useState<CategoryKind>(existing?.kind ?? kindHint ?? "expense");
@@ -132,7 +134,7 @@ export function CategoryForm({ ledger, categoryId, kindHint }: { ledger: LiveLed
             {!existing.system_key && (
               <Button type="button" variant="outline" size="sm" disabled={saving}
                 onClick={() => {
-                  const r = prepareCategoryArchive(existing, !existing.archived_at, ledger);
+                  const r = prepareCategoryArchive(existing, !existing.archived_at, ledger, today);
                   if (!r.ok) return setErrors(r.errors);
                   void run(r.value.writes, existing.archived_at ? `${existing.name} restored` : `${existing.name} archived`);
                 }}>

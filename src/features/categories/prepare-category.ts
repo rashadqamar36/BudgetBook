@@ -8,6 +8,8 @@ import type { LocalWrite } from "@/data/local/mutations";
 import { newId } from "@/domain/ids";
 import { isLiveEntry } from "@/domain/reports";
 import type { Budget, Category, CategoryKind, JournalEntry, Posting, RecurringRule } from "@/domain/types";
+import type { IsoDate } from "@/domain/periods";
+import { archiveStamp } from "@/features/accounts/prepare-account";
 import type { Result } from "@/features/quick-add/prepare";
 import { CATEGORY_ICONS } from "./appearance";
 
@@ -85,9 +87,10 @@ export function prepareCategorySave(input: CategoryInput, existing: Category | n
  * Archive hides a category from forms; its transactions keep it. Its
  * subcategories are archived with it, so nothing is left without a visible parent.
  */
-export function prepareCategoryArchive(category: Category, archived: boolean, ledger: Pick<CategoryLedger, "categories">, now = new Date()): Result<{ writes: LocalWrite[] }> {
+export function prepareCategoryArchive(category: Category, archived: boolean, ledger: Pick<CategoryLedger, "categories">, today: IsoDate): Result<{ writes: LocalWrite[] }> {
   if (archived && category.system_key) return { ok: false, errors: { form: "This category is used by loans and card charges, so it stays available." } };
-  const at = archived ? now.toISOString() : null;
+  // the person's own day, as for accounts: entries dated today stay valid
+  const at = archived ? archiveStamp(today) : null;
   const ids = [category.id];
   if (archived) ids.push(...ledger.categories.filter((c) => c.parent_id === category.id && !c.deleted_at && !c.archived_at).map((c) => c.id));
   if (!archived && category.parent_id) {

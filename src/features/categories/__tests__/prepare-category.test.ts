@@ -55,15 +55,16 @@ describe("prepareCategorySave", () => {
 
 describe("archive and delete", () => {
   it("archiving a main category archives its subcategories; restoring a subcategory restores its parent", () => {
-    const r = prepareCategoryArchive(categories[0], true, ledger, new Date("2026-11-28T00:00:00Z"));
+    const r = prepareCategoryArchive(categories[0], true, ledger, "2026-11-29");
+    expect(r.ok && r.value.writes[0].data).toEqual({ archived_at: "2026-11-29T12:00:00.000Z" });
     expect(r.ok && r.value.writes.map((w) => w.id)).toEqual(["food", "dining"]);
     const archivedParent = [{ ...categories[0], archived_at: "x" }, { ...categories[1], archived_at: "x" }];
-    const back = prepareCategoryArchive(archivedParent[1], false, { categories: archivedParent });
+    const back = prepareCategoryArchive(archivedParent[1], false, { categories: archivedParent }, "2026-11-29");
     expect(back.ok && back.value.writes).toEqual([
       { entity: "categories", id: "food", op: "upsert", data: { archived_at: null } },
       { entity: "categories", id: "dining", op: "upsert", data: { archived_at: null } },
     ]);
-    expect(prepareCategoryArchive(categories[3], true, ledger).ok).toBe(false);
+    expect(prepareCategoryArchive(categories[3], true, ledger, "2026-11-29").ok).toBe(false);
   });
 
   it("only deletes custom categories nothing refers to", () => {
