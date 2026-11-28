@@ -1,0 +1,24 @@
+import { ChevronDown } from "lucide-react";
+import * as React from "react";
+import { cn } from "@/lib/utils";
+
+/** The platform's own picker (the wheel on iPhone), styled to match the inputs. */
+export function NativeSelect({ className, children, ...props }: React.ComponentProps<"select">) {
+  return (
+    <div className="relative">
+      <select
+        data-slot="select"
+        className={cn(
+          "flex h-11 w-full min-w-0 appearance-none rounded-xl border bg-card py-2 pl-3.5 pr-10 text-base shadow-xs outline-none",
+          "focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/40",
+          "aria-invalid:border-destructive aria-invalid:ring-destructive/20 disabled:opacity-50",
+          className,
+        )}
+        {...props}
+      >
+        {children}
+      </select>
+      <ChevronDown aria-hidden className="pointer-events-none absolute right-3.5 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
+    </div>
+  );
+}

@@ -139,3 +139,45 @@ export interface Profile extends SyncedRow {
   week_start: number;
   app_lock_enabled: boolean;
 }
+
+export interface CreditCardDetails extends SyncedRow {
+  card_name: string | null;
+  network: string | null;
+  /** Minor units */
+  credit_limit: number;
+  statement_day: number;
+  due_days_after_statement: number | null;
+  due_day: number | null;
+  last4: string | null;
+}
+
+export type RecurrenceFreq = "daily" | "weekly" | "monthly" | "yearly";
+
+export interface RecurringTemplate {
+  type: EntryType;
+  description?: string | null;
+  payee_or_source?: string | null;
+  postings: PostingInput[];
+}
+
+export interface RecurringRule extends SyncedRow {
+  description: string | null;
+  template: RecurringTemplate;
+  freq: RecurrenceFreq;
+  interval_count: number;
+  by_month_day: number | null;
+  start_date: string;
+  end_date: string | null;
+  mode: "auto" | "remind";
+  next_due_on: string | null;
+  paused_at: string | null;
+}
+
+export interface Budget extends SyncedRow {
+  category_id: string;
+  /** First day of the month, YYYY-MM-01 */
+  month: string;
+  /** Minor units */
+  amount: number;
+  alert_at_pct: number;
+}

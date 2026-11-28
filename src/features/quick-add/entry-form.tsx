@@ -1,0 +1,215 @@
+"use client";
+
+import { ArrowLeftRight, CreditCard, Loader2, Minus, Plus, Wallet, type LucideIcon } from "lucide-react";
+import { useState } from "react";
+import { toast } from "sonner";
+import { Button } from "@/components/ui/button";
+import { formatMoney, parseAmount } from "@/domain/money";
+import { isCashLike, ENTRY_LABELS } from "@/domain/reports";
+import type { Account } from "@/domain/types";
+import type { LiveLedger } from "@/features/ledger/use-ledger";
+import { useMoney } from "@/features/profile/use-money";
+import { useSync } from "@/features/sync/sync-provider";
+import { cn } from "@/lib/utils";
+import { AccountSelect, AmountInput, CategorySelect, Field, Input } from "./fields";
+import { prepareEntry } from "./prepare";
+import { useQuickAdd, type QuickAddType } from "./store";
+
+export const QUICK_TYPES: { type: QuickAddType; label: string; icon: LucideIcon }[] = [
+  { type: "expense", label: "Expense", icon: Minus },
+  { type: "income", label: "Income", icon: Plus },
+  { type: "transfer", label: "Transfer", icon: ArrowLeftRight },
+  { type: "card_purchase", label: "Card purchase", icon: CreditCard },
+  { type: "card_payment", label: "Card payment", icon: Wallet },
+];
+
+const HELP: Record<QuickAddType, string> = {
+  expense: "Money spent from a bank account or cash.",
+  income: "Money received, such as salary.",
+  transfer: "Moving your own money between accounts. Not income or spending.",
+  card_purchase: "Spending on a credit card. Counted as spending now, once.",
+  card_payment: "Paying the card bill from your bank. Not counted as spending again.",
+};
+
+const LAST_KEY = "budgetbook-quick-add-last";
+
+function remembered(): Record<string, string> {
+  try {
+    return JSON.parse(localStorage.getItem(LAST_KEY) ?? "{}");
+  } catch {
+    return {};
+  }
+}
+
+function remember(values: Record<string, string | undefined>) {
+  try {
+    localStorage.setItem(LAST_KEY, JSON.stringify({ ...remembered(), ...Object.fromEntries(Object.entries(values).filter(([, v]) => v)) }));
+  } catch {
+    /* private mode: nothing to remember */
+  }
+}
+
+function usable<T extends { deleted_at: string | null; archived_at: string | null }>(rows: T[]): T[] {
+  return rows.filter((r) => !r.deleted_at && !r.archived_at);
+}
+
+export function EntryForm({ ledger, type }: { ledger: LiveLedger; type: QuickAddType }) {
+  const { write } = useSync();
+  const { today, format } = useMoney();
+  const { openEntry, openAccount, close } = useQuickAdd();
+
+  const accounts = usable(ledger.accounts).filter((a) => !a.is_system).sort((a, b) => a.sort_order - b.sort_order || a.name.localeCompare(b.name));
+  const cashLike = accounts.filter((a) => isCashLike(a.kind));
+  const cards = accounts.filter((a) => a.kind === "credit_card");
+  const categories = usable(ledger.categories).sort((a, b) => a.sort_order - b.sort_order || a.name.localeCompare(b.name));
+  const expenseCats = categories.filter((c) => c.kind === "expense");
+  const incomeCats = categories.filter((c) => c.kind === "income");
+
+  const last = remembered();
+  const pick = (list: Account[], key: string, avoid?: string) =>
+    list.find((a) => a.id === last[key] && a.id !== avoid)?.id ?? list.find((a) => a.id !== avoid)?.id ?? "";
+
+  const [amount, setAmount] = useState("");
+  const [date, setDate] = useState(today);
+  // Empty until the person chooses; until then the last-used (or first) account is shown.
+  // Worked out on every render, so an account added a moment ago is picked up.
+  const [fromChoice, setFrom] = useState("");
+  const [toChoice, setTo] = useState("");
+  const [cardChoice, setCard] = useState("");
+  const fromAccountId = fromChoice || pick(cashLike, "from");
+  const toAccountId = toChoice || (type === "transfer" ? pick(cashLike, "to", fromAccountId) : pick(cashLike, "into"));
+  const cardAccountId = cardChoice || pick(cards, "card");
+  const [categoryId, setCategory] = useState("");
+  const [description, setDescription] = useState("");
+  const [notes, setNotes] = useState("");
+  const [errors, setErrors] = useState<Record<string, string>>({});
+  const [saving, setSaving] = useState(false);
+
+  const needsCard = type === "card_purchase" || type === "card_payment";
+  const missing = cashLike.length === 0 && type !== "card_purchase" ? "account" : needsCard && cards.length === 0 ? "card" : type === "transfer" && cashLike.length < 2 ? "second" : null;
+
+  const submit = async (again: boolean) => {
+    const result = prepareEntry(
+      { type, amount: parseAmount(amount, format.decimals), date, fromAccountId, toAccountId, cardAccountId, categoryId, description, notes },
+      ledger.accounts,
+      ledger.categories,
+    );
+    if (!result.ok) {
+      setErrors(result.errors);
+      return;
+    }
+    setErrors({});
+    setSaving(true);
+    try {
+      await write(result.value.write);
+      remember({ from: type === "income" ? undefined : fromAccountId, into: type === "income" ? toAccountId : undefined, to: type === "transfer" ? toAccountId : undefined, card: needsCard ? cardAccountId : undefined });
+      toast.success(`${ENTRY_LABELS[type]} of ${formatMoney(parseAmount(amount, format.decimals)!, format)} saved`);
+      if (again) {
+        setAmount("");
+        setDescription("");
+        setNotes("");
+        document.getElementById("qa-amount")?.focus();
+      } else close();
+    } catch (e) {
+      setErrors({ form: e instanceof Error ? `Could not save: ${e.message}` : "Could not save. Please try again." });
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  return (
+    <div className="flex flex-col gap-5">
+      <div role="tablist" aria-label="Transaction type" className="-mx-5 flex gap-2 overflow-x-auto px-5 pb-1 [scrollbar-width:none]">
+        {QUICK_TYPES.map(({ type: t, label, icon: Icon }) => (
+          <button
+            key={t}
+            role="tab"
+            type="button"
+            aria-selected={t === type}
+            onClick={() => openEntry(t)}
+            className={cn(
+              "flex h-9 shrink-0 items-center gap-1.5 rounded-full border px-3.5 text-sm font-medium text-muted-foreground transition-colors",
+              t === type && "border-primary bg-primary text-primary-foreground",
+            )}
+          >
+            <Icon className="size-4" /> {label}
+          </button>
+        ))}
+      </div>
+      <p className="-mt-2 text-sm text-muted-foreground">{HELP[type]}</p>
+
+      {missing ? (
+        <div className="flex flex-col items-start gap-3 rounded-2xl border border-dashed p-5">
+          <p className="text-sm">
+            {missing === "card"
+              ? "Add your credit card first."
+              : missing === "second"
+                ? "A transfer needs two accounts. Add another account first."
+                : "Add a bank account or cash first."}
+          </p>
+          <Button size="sm" onClick={openAccount}>
+            <Plus /> Add account
+          </Button>
+        </div>
+      ) : (
+        <form
+          className="flex flex-col gap-4"
+          noValidate
+          onSubmit={(e) => {
+            e.preventDefault();
+            void submit(false);
+          }}
+        >
+          <AmountInput id="qa-amount" value={amount} onChange={setAmount} error={errors.amount} symbol={format.symbol} autoFocus />
+
+          {(type === "expense" || type === "transfer" || type === "card_payment") && (
+            <Field id="qa-from" label={type === "transfer" ? "From" : "Paid from"} error={errors.fromAccountId}>
+              <AccountSelect id="qa-from" accounts={cashLike} value={fromAccountId} onChange={setFrom} error={errors.fromAccountId} />
+            </Field>
+          )}
+          {(type === "income" || type === "transfer") && (
+            <Field id="qa-to" label={type === "transfer" ? "To" : "Received into"} error={errors.toAccountId}>
+              <AccountSelect id="qa-to" accounts={cashLike} value={toAccountId} onChange={setTo} error={errors.toAccountId} />
+            </Field>
+          )}
+          {needsCard && (
+            <Field id="qa-card" label={type === "card_payment" ? "Card paid" : "Card"} error={errors.cardAccountId}>
+              <AccountSelect id="qa-card" accounts={cards} value={cardAccountId} onChange={setCard} error={errors.cardAccountId} placeholder="Choose a card" />
+            </Field>
+          )}
+          {(type === "expense" || type === "income" || type === "card_purchase") && (
+            <Field id="qa-category" label="Category" error={errors.categoryId}>
+              <CategorySelect id="qa-category" categories={type === "income" ? incomeCats : expenseCats} value={categoryId} onChange={setCategory} error={errors.categoryId} />
+            </Field>
+          )}
+
+          <div className="grid grid-cols-2 gap-3">
+            <Field id="qa-date" label="Date" error={errors.date}>
+              <Input id="qa-date" type="date" value={date} onChange={(e) => setDate(e.target.value)} aria-invalid={!!errors.date} />
+            </Field>
+            <Field id="qa-desc" label="Description">
+              <Input id="qa-desc" value={description} maxLength={200} placeholder={type === "income" ? "e.g. November salary" : "e.g. Groceries"} onChange={(e) => setDescription(e.target.value)} />
+            </Field>
+          </div>
+          {date > today && <p className="-mt-2 text-xs text-muted-foreground">Future-dated: balances include it from that day.</p>}
+
+          <Field id="qa-notes" label="Notes (optional)">
+            <Input id="qa-notes" value={notes} maxLength={2000} onChange={(e) => setNotes(e.target.value)} />
+          </Field>
+
+          {errors.form && <p role="alert" className="rounded-xl bg-destructive/10 px-3 py-2 text-sm text-destructive">{errors.form}</p>}
+
+          <div className="flex flex-col-reverse gap-2 pt-1 sm:flex-row sm:justify-end">
+            <Button type="button" variant="outline" disabled={saving} onClick={() => void submit(true)}>
+              Save and add another
+            </Button>
+            <Button type="submit" disabled={saving}>
+              {saving && <Loader2 className="animate-spin" />} Save {ENTRY_LABELS[type].toLowerCase()}
+            </Button>
+          </div>
+        </form>
+      )}
+    </div>
+  );
+}
+

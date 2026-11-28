@@ -139,3 +139,43 @@ export function sumMinor(values: number[]): number {
   assertMinor(total, "sum");
   return total;
 }
+
+/**
+ * Short form for chart axes and tight spaces, in whole units:
+ * international 1.2K / 3.4M / 5B, lakh 1.2K / 3.4L / 5Cr.
+ * formatCompact(12_500_000) === "Rs. 125K"
+ */
+export function formatCompact(minor: number, format: MoneyFormat = PKR_FORMAT, options: { showSymbol?: boolean } = {}): string {
+  assertMinor(minor);
+  const units = Math.abs(minor) / 10 ** format.decimals;
+  const steps: [number, string][] =
+    format.grouping === "lakh"
+      ? [[1e7, "Cr"], [1e5, "L"], [1e3, "K"]]
+      : [[1e9, "B"], [1e6, "M"], [1e3, "K"]];
+  let text = String(Math.round(units));
+  for (const [size, suffix] of steps) {
+    if (units >= size) {
+      const v = units / size;
+      text = `${v >= 100 ? Math.round(v) : Number(v.toFixed(1))}${suffix}`;
+      break;
+    }
+  }
+  if (options.showSymbol ?? true) {
+    const sep = format.space ? " " : "";
+    text = format.symbolPosition === "before" ? `${format.symbol}${sep}${text}` : `${text}${sep}${format.symbol}`;
+  }
+  return minor < 0 ? `-${text}` : text;
+}
+
+/** Round chart-axis ticks (in minor units) from 0 up to at least `max`. */
+export function niceTicks(max: number, decimals = 2, count = 4): number[] {
+  const factor = 10 ** decimals;
+  const top = Math.max(max / factor, 1);
+  const raw = top / count;
+  const mag = 10 ** Math.floor(Math.log10(raw));
+  const norm = raw / mag;
+  const step = (norm <= 1 ? 1 : norm <= 2 ? 2 : norm <= 2.5 ? 2.5 : norm <= 5 ? 5 : 10) * mag;
+  const ticks: number[] = [];
+  for (let v = 0; v < top + step * 0.999; v += step) ticks.push(Math.round(v * factor));
+  return ticks;
+}

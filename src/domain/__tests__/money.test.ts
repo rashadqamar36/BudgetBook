@@ -69,3 +69,21 @@ describe("allocate", () => {
     expect(() => allocate(100, [-1, 2])).toThrow();
   });
 });
+
+describe("formatCompact and niceTicks", () => {
+  it("shortens amounts for axes", async () => {
+    const { formatCompact, PKR_FORMAT } = await import("../money");
+    expect(formatCompact(12_500_000)).toBe("Rs. 125K");
+    expect(formatCompact(250_000_000)).toBe("Rs. 2.5M");
+    expect(formatCompact(250_000_000, { ...PKR_FORMAT, grouping: "lakh" })).toBe("Rs. 25L");
+    expect(formatCompact(5_000_000_000, { ...PKR_FORMAT, grouping: "lakh" })).toBe("Rs. 5Cr");
+    expect(formatCompact(-45_000, PKR_FORMAT, { showSymbol: false })).toBe("-450");
+  });
+
+  it("picks round ticks that cover the maximum", async () => {
+    const { niceTicks } = await import("../money");
+    expect(niceTicks(23_000_000)).toEqual([0, 10_000_000, 20_000_000, 30_000_000]);
+    expect(niceTicks(19_000_000)).toEqual([0, 5_000_000, 10_000_000, 15_000_000, 20_000_000]);
+    expect(niceTicks(0)).toEqual([0, 25, 50, 75, 100]);
+  });
+});
