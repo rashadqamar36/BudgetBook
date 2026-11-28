@@ -159,8 +159,19 @@ export function prepareAccountSave(
 }
 
 /** Archive keeps the account and its history; it just stops new entries after today. */
-export function prepareArchive(account: Account, archived: boolean, now = new Date()): LocalWrite {
-  return { entity: "accounts", id: account.id, op: "upsert", data: { archived_at: archived ? now.toISOString() : null } };
+export function prepareArchive(account: Account, archived: boolean, today: IsoDate): LocalWrite {
+  return { entity: "accounts", id: account.id, op: "upsert", data: { archived_at: archived ? archiveStamp(today) : null } };
+}
+
+/**
+ * The archive time as the database compares it: entries dated after
+ * archived_at::date are refused. That date must be the person's own today, not
+ * the UTC date (in Pakistan, UTC is still yesterday until 5 AM), so the stamp is
+ * midday UTC of the local day, which is that same day in every time zone the
+ * app supports (UTC-12 to UTC+12).
+ */
+export function archiveStamp(today: IsoDate): string {
+  return `${today}T12:00:00.000Z`;
 }
 
 /**

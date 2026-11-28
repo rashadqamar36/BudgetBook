@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { buildPostings } from "@/domain/posting-rules";
+import { buildPostings, validateEntry } from "@/domain/posting-rules";
+import { validationContext } from "@/features/quick-add/prepare";
 import { accountClassOf, type Account, type AccountKind, type CreditCardDetails, type JournalEntry, type Posting, type PostingInput } from "@/domain/types";
 import { prepareAccountSave, prepareAdjustment, prepareArchive, type AccountInput, type LedgerSlice } from "../prepare-account";
 
@@ -96,8 +97,18 @@ describe("editing accounts", () => {
 
 describe("archive and balance correction", () => {
   it("archives and restores", () => {
-    expect(prepareArchive(bank, true, new Date("2026-11-28T10:00:00Z")).data).toEqual({ archived_at: "2026-11-28T10:00:00.000Z" });
-    expect(prepareArchive(bank, false).data).toEqual({ archived_at: null });
+    expect(prepareArchive(bank, true, "2026-11-29").data).toEqual({ archived_at: "2026-11-29T12:00:00.000Z" });
+    expect(prepareArchive(bank, false, "2026-11-29").data).toEqual({ archived_at: null });
+  });
+
+  it("archives on the person's own day: entries dated today stay valid after midnight in Pakistan", () => {
+    // 02:30 on 29 Nov in Karachi is still 28 Nov in UTC
+    const stamp = prepareArchive(bank, true, "2026-11-29").data!.archived_at as string;
+    expect(stamp.slice(0, 10)).toBe("2026-11-29");
+    const ctx = validationContext([{ ...bank, archived_at: stamp }, account("eq", "equity")], []);
+    const entry = (d: string) => validateEntry({ type: "adjustment", occurred_on: d }, buildPostings({ type: "adjustment", accountId: bank.id, equityAccountId: "eq", amount: 100 }, "PKR"), ctx);
+    expect(entry("2026-11-29").some((e) => e.includes("archived"))).toBe(false);
+    expect(entry("2026-11-30").some((e) => e.includes("archived"))).toBe(true);
   });
 
   it("books the difference as an adjustment, not income or spending", () => {
