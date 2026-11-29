@@ -35,7 +35,7 @@ export function AppShell({ title, children }: { title: string; children: React.R
   const pathname = usePathname();
 
   return (
-    <div className="min-h-dvh md:grid md:grid-cols-[260px_1fr]">
+    <div className="min-h-dvh md:grid md:grid-cols-[260px_minmax(0,1fr)]">
       {/* Desktop sidebar */}
       <aside className="sticky top-0 hidden h-dvh flex-col gap-8 border-r bg-card/60 px-4 py-6 backdrop-blur md:flex">
         <Link href="/dashboard/" className="px-2"><AppLogo /></Link>
@@ -61,7 +61,7 @@ export function AppShell({ title, children }: { title: string; children: React.R
         <div className="mt-auto px-2"><SyncBadge /></div>
       </aside>
 
-      <div className="pl-safe pr-safe flex min-h-dvh flex-col">
+      <div className="pl-safe pr-safe flex min-h-dvh min-w-0 flex-col">
         {/* Header */}
         <header className="pt-safe sticky top-0 z-20 border-b bg-background/80 backdrop-blur-xl">
           <div className="mx-auto flex h-14 w-full max-w-5xl items-center justify-between gap-3 px-4 md:h-16 md:px-8">
