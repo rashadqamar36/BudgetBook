@@ -21,7 +21,7 @@ const SIZES = [
 ];
 const SCREENS = [
   "/dashboard/", "/accounts/", "/transactions/", "/budgets/", "/budgets/?tab=recurring",
-  "/reports/", "/settings/", "/settings/categories/",
+  "/reports/", "/settings/", "/settings/categories/", "/settings/import/",
 ];
 
 /** Elements wider than the screen, if any (by tag and class, for the failure message). */

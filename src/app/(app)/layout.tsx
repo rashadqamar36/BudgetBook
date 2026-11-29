@@ -12,6 +12,7 @@ const TITLES: Record<string, string> = {
   "/budgets/": "Budgets",
   "/settings/": "Settings",
   "/settings/categories/": "Categories",
+  "/settings/import/": "Import",
   "/reports/": "Reports",
 };
 
