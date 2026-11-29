@@ -197,7 +197,7 @@ export function ImportPage() {
           <div className="grid grid-cols-1 gap-1.5">
             <Label htmlFor="import-account">Account</Label>
             <NativeSelect id="import-account" value={accountId} disabled={!!file} onChange={(e) => setAccountId(e.target.value)}>
-              <option value="">Choose the account this statement is for</option>
+              <option value="">Choose an account</option>
               {targets.map((a) => <option key={a.id} value={a.id}>{a.name}</option>)}
             </NativeSelect>
           </div>

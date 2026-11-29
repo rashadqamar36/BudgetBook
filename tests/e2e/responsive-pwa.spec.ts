@@ -42,6 +42,13 @@ function overflow(page: Page) {
       })
       .slice(0, 3)
       .map((el) => `${el.tagName.toLowerCase()}.${String(el.className).split(" ").slice(0, 3).join(".")}`);
+    // nothing too wide, yet the page scrolls: name what overflows inside itself (for the failure message)
+    if (page > width && wide.length === 0) {
+      wide.push(...[...document.querySelectorAll("body *")]
+        .filter((el) => el.scrollWidth > el.clientWidth + 1 && el.getBoundingClientRect().right + el.scrollWidth - el.clientWidth > width + 1)
+        .slice(0, 3)
+        .map((el) => `inner overflow: ${el.tagName.toLowerCase()}.${String(el.className).split(" ").slice(0, 3).join(".")}`));
+    }
     return { scroll: page - width, wide };
   });
 }

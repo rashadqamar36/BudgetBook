@@ -5,11 +5,12 @@ import { cn } from "@/lib/utils";
 /** The platform's own picker (the wheel on iPhone), styled to match the inputs. */
 export function NativeSelect({ className, children, ...props }: React.ComponentProps<"select">) {
   return (
-    <div className="relative">
+    <div className="relative min-w-0">
       <select
         data-slot="select"
         className={cn(
-          "flex h-11 w-full min-w-0 appearance-none rounded-xl border bg-card py-2 pl-3.5 pr-10 text-base shadow-xs outline-none",
+          // long option text is cut with an ellipsis; Safari would otherwise let it widen the page
+          "flex h-11 w-full min-w-0 appearance-none overflow-hidden text-ellipsis whitespace-nowrap rounded-xl border bg-card py-2 pl-3.5 pr-10 text-base shadow-xs outline-none",
           "focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/40",
           "aria-invalid:border-destructive aria-invalid:ring-destructive/20 disabled:opacity-50",
           className,
