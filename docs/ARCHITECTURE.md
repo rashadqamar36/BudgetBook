@@ -169,3 +169,39 @@ Settings still wipes the device, after warning about unsynced changes.)
 
 **Storage.** The app asks the browser to keep its data (`navigator.storage.persist()`),
 and the Sync Center says whether it agreed and how much is stored.
+
+## Release hardening (Phase 9)
+
+**Backup and restore.** `src/features/backup/backup.ts`. One JSON file (`budgetbook-backup`,
+version 1) with every account, card and loan detail, category, budget, recurring rule and
+transaction with its postings, plus a SHA-256 checksum. Restoring needs an account with no
+transactions. Every id is replaced and every reference rewritten; built-in categories and
+the equity account are matched to the new account's own (by `system_key`, then kind, name
+and parent). Recurring occurrences get the ids their new rule would make, so the rule never
+books an occurrence twice. Rows are written in dependency order through `write()`, so the
+server validates each one. Receipt photos are not in the file.
+
+**App lock.** `src/features/lock`. Per device, in the Dexie meta key `app_lock`, never synced:
+PBKDF2-SHA256 hash (210,000 iterations, 16-byte salt), lock timing, failed attempts and the
+passkey id. `LockGate` renders the lock screen instead of the app, so nothing shows behind it.
+Five wrong PINs set `requirePassword`, sign out on this device only (outbox kept) and open
+the sign-in page; a password sign-in clears the flag. Face ID / Touch ID is a platform
+passkey with user verification required; an unlock counts only when the authenticator's
+"user verified" flag is set. WebAuthn needs a domain, so the e2e test runs on `localhost`.
+
+**CSV import.** `src/features/import`. Parsed on the device (RFC 4180, comma, semicolon, tab
+or pipe, at most 2 MB and 5,000 rows). Column mapping is guessed from the headings and
+remembered per account and heading set. Amounts are read into minor units without floating
+point, signed from the account's side (money in positive). Each row becomes the entry kind
+the person picks, built by `buildPostings` and checked by `validateEntry`, so transfers and
+card payments never count as income or spending. Duplicates:
+
+- `import_hash` = SHA-256 of account, date, amount, normalised description and how many
+  identical rows came before in the file. A matching live entry means "Already imported";
+  the server's unique index on `(user_id, import_hash)` refuses a second copy from any device.
+- An entry already on the account with the same amount within 3 days, not from this
+  account's own earlier imports, is a "Possible duplicate" and left unticked. This catches
+  hand-typed entries and the card payment that came in with the bank statement.
+
+The `import_batches` row is written first; undo deletes the batch's entries and marks it
+`undone`.

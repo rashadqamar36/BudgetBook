@@ -155,7 +155,11 @@ export function LockGate({ children }: { children: React.ReactNode }) {
     lastActive.current = Date.now();
     const active = () => (lastActive.current = Date.now());
     const onVisibility = () => {
-      if (document.visibilityState === "hidden") lastActive.current = Date.now();
+      // "every time I leave": lock as the app goes away, so the app switcher shows the lock screen
+      if (document.visibilityState === "hidden") {
+        lastActive.current = Date.now();
+        if (minutes === 0) lock();
+      }
       else if (shouldLock(lastActive.current, Date.now(), minutes)) lock();
     };
     const idle = setInterval(() => {
