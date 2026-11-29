@@ -6,7 +6,7 @@ import { openUserDatabase, type BudgetBookDB } from "@/data/local/db";
 import { writeLocal, type LocalWrite } from "@/data/local/mutations";
 import { supabase } from "@/data/remote/supabase";
 import { SupabaseFileTransport, SupabaseSyncTransport } from "@/data/remote/sync-transport";
-import { SyncEngine, type SyncSnapshot } from "@/data/sync/engine";
+import { retryDelay, SyncEngine, type SyncSnapshot } from "@/data/sync/engine";
 import { newId } from "@/domain/ids";
 import { useAuth } from "@/features/auth/auth-provider";
 
@@ -50,7 +50,8 @@ export function deviceId(): string {
 /**
  * iOS Safari has no Background Sync, so sync runs when the app opens, returns to
  * the foreground, comes back online, shortly after each change, and every minute
- * while open.
+ * while open. After a failure (the server, not the connection) it retries sooner,
+ * backing off from 5 seconds to 5 minutes.
  */
 export function SyncProvider({ children }: { children: ReactNode }) {
   const { user } = useAuth();
@@ -77,12 +78,24 @@ export function SyncProvider({ children }: { children: ReactNode }) {
     // Ask the browser to keep this data even under storage pressure.
     navigator.storage?.persist?.().catch(() => {});
 
+    let failures = 0;
+    let retry: ReturnType<typeof setTimeout> | null = null;
     const run = () => {
+      if (retry) clearTimeout(retry);
+      retry = null;
       if (navigator.onLine === false) {
         engine.snapshot("offline").then((s) => useSyncStatus.setState(s));
         return;
       }
-      void engine.sync();
+      void engine.sync().then((snap) => {
+        if (snap.state === "error") {
+          failures += 1;
+          if (retry) clearTimeout(retry);
+          retry = setTimeout(run, retryDelay(failures));
+        } else if (snap.state !== "offline") {
+          failures = 0;
+        }
+      });
     };
     const onVisible = () => document.visibilityState === "visible" && run();
     const onOffline = () => engine.snapshot("offline").then((s) => useSyncStatus.setState(s));
@@ -98,6 +111,7 @@ export function SyncProvider({ children }: { children: ReactNode }) {
       window.removeEventListener("offline", onOffline);
       document.removeEventListener("visibilitychange", onVisible);
       clearInterval(interval);
+      if (retry) clearTimeout(retry);
     };
   }, [handles]);
 

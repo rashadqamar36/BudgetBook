@@ -8,6 +8,8 @@ import {
   type PushMutation,
   type PushResult,
   type SyncTransport,
+  type ConflictResolution,
+  type ServerConflict,
   FileRefusedError,
   type FileTransport,
 } from "@/data/sync/types";
@@ -57,6 +59,14 @@ export class SupabaseSyncTransport implements SyncTransport {
     const { data, error, status } = await query.in("id", ids);
     if (error) throw classify({ ...error, status });
     return (data ?? []) as PullChange["row"][];
+  }
+
+  openConflicts(): Promise<ServerConflict[]> {
+    return this.rpc<ServerConflict[]>("sync_open_conflicts", {});
+  }
+
+  async resolveConflict(id: string, resolution: ConflictResolution, deviceId: string): Promise<void> {
+    await this.rpc("resolve_conflict", { p_conflict_id: id, p_resolution: resolution, p_device_id: deviceId });
   }
 }
 
