@@ -18,8 +18,9 @@ Architecture and the full plan: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
 | 3 | Dashboard, navigation, Quick Add, light and dark mode | Done |
 | 4 | Bank accounts, cash wallets and credit cards | Done |
 | 5 | Income, expenses, transfers, transaction history, custom categories, receipts | Done |
-| 6 | Monthly budgets with alerts, recurring transactions, push reminders | **This release** |
-| 7 to 9 | Reports, sync hardening, release | Planned |
+| 6 | Monthly budgets with alerts, recurring transactions, push reminders | Done |
+| 7 | Reports and analytics with PDF, Excel and CSV exports | **This release** |
+| 8 to 9 | Sync hardening, release | Planned |
 
 ## Tech stack
 
@@ -181,7 +182,7 @@ src/
     local/        Dexie database and the local write path (row + outbox in one transaction)
     sync/         sync engine: push outbox, pull changes, conflicts
     remote/       Supabase client and the sync transport
-  features/       auth, settings, sync center, profile
+  features/       auth, settings, sync center, profile, reports (screen and PDF/Excel/CSV exports)
   sw/             service worker source
 supabase/
   migrations/     schema, ledger rules, RLS, views, sync functions

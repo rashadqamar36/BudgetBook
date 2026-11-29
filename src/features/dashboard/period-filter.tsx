@@ -48,9 +48,23 @@ const KINDS = [
   { kind: "custom", label: "Custom" },
 ] as const;
 
+/** The dashboard's period, remembered for this tab. */
 export function PeriodFilter({ today }: { today: IsoDate }) {
   const period = usePeriod(today);
   const setPeriod = usePeriodStore((s) => s.setPeriod);
+  return <PeriodPicker today={today} period={period} onChange={setPeriod} />;
+}
+
+/**
+ * Month, year or custom dates, with previous and next. onChange(null) means
+ * "this month". `kinds` limits the choices (a yearly report offers only years).
+ */
+export function PeriodPicker({ today, period, onChange: setPeriod, kinds = ["month", "year", "custom"] }: {
+  today: IsoDate;
+  period: Period;
+  onChange: (p: Period | null) => void;
+  kinds?: readonly ("month" | "year" | "custom")[];
+}) {
   const resolved = resolvePeriod(period);
   const [editing, setEditing] = useState(false);
   const [from, setFrom] = useState(resolved.from);
@@ -76,8 +90,8 @@ export function PeriodFilter({ today }: { today: IsoDate }) {
   return (
     <div className="flex flex-col gap-3">
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <div role="radiogroup" aria-label="Period" className="inline-flex rounded-xl bg-secondary p-1">
-          {KINDS.map(({ kind, label }) => {
+        {kinds.length > 1 && <div role="radiogroup" aria-label="Period" className="inline-flex rounded-xl bg-secondary p-1">
+          {KINDS.filter((k) => kinds.includes(k.kind)).map(({ kind, label }) => {
             const active = (showCustom ? "custom" : period.kind) === kind;
             return (
               <button
@@ -95,7 +109,7 @@ export function PeriodFilter({ today }: { today: IsoDate }) {
               </button>
             );
           })}
-        </div>
+        </div>}
 
         {!showCustom && (
           <div className="flex items-center gap-1">

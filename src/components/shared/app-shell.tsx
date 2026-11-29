@@ -1,6 +1,6 @@
 "use client";
 
-import { ArrowLeftRight, Home, PiggyBank, Settings, Wallet, type LucideIcon } from "lucide-react";
+import { ArrowLeftRight, BarChart3, Home, PiggyBank, Settings, Wallet, type LucideIcon } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { AppLogo } from "./app-logo";
@@ -13,6 +13,8 @@ interface NavItem {
   href: string;
   label: string;
   icon: LucideIcon;
+  /** Shown in the phone's bottom bar (five fit); the others are reached from the header */
+  mobile?: boolean;
 }
 
 export const NAV_ITEMS: NavItem[] = [
@@ -20,6 +22,7 @@ export const NAV_ITEMS: NavItem[] = [
   { href: "/accounts/", label: "Accounts", icon: Wallet },
   { href: "/transactions/", label: "Activity", icon: ArrowLeftRight },
   { href: "/budgets/", label: "Budgets", icon: PiggyBank },
+  { href: "/reports/", label: "Reports", icon: BarChart3, mobile: false },
   { href: "/settings/", label: "Settings", icon: Settings },
 ];
 
@@ -63,7 +66,14 @@ export function AppShell({ title, children }: { title: string; children: React.R
         <header className="pt-safe sticky top-0 z-20 border-b bg-background/80 backdrop-blur-xl">
           <div className="mx-auto flex h-14 w-full max-w-5xl items-center justify-between gap-3 px-4 md:h-16 md:px-8">
             <h1 className="truncate text-lg font-semibold tracking-tight md:text-xl">{title}</h1>
-            <SyncBadge className="md:hidden" />
+            <div className="flex items-center gap-1 md:hidden">
+              {!isActive(pathname, "/reports/") && (
+                <Link href="/reports/" aria-label="Reports" className="grid size-10 place-items-center rounded-xl text-muted-foreground hover:bg-accent">
+                  <BarChart3 className="size-5" />
+                </Link>
+              )}
+              <SyncBadge />
+            </div>
           </div>
         </header>
 
@@ -79,7 +89,7 @@ export function AppShell({ title, children }: { title: string; children: React.R
           className="pb-safe fixed inset-x-0 bottom-0 z-30 border-t bg-background/95 backdrop-blur-xl md:hidden"
         >
           <ul className="pl-safe pr-safe grid grid-cols-5">
-            {NAV_ITEMS.map(({ href, label, icon: Icon }) => {
+            {NAV_ITEMS.filter((n) => n.mobile !== false).map(({ href, label, icon: Icon }) => {
               const active = isActive(pathname, href);
               return (
                 <li key={href}>
