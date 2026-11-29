@@ -48,7 +48,7 @@ type SavedMapping = { headers: string; mapping: ColumnMapping };
 
 function ColumnSelect({ id, label, value, headers, onChange, optional }: { id: string; label: string; value: number | null; headers: string[]; optional?: boolean; onChange: (v: number | null) => void }) {
   return (
-    <div className="grid gap-1.5">
+    <div className="grid grid-cols-1 gap-1.5">
       <Label htmlFor={id}>{label}</Label>
       <NativeSelect id={id} value={value ?? ""} onChange={(e) => onChange(e.target.value === "" ? null : Number(e.target.value))}>
         <option value="">{optional ? "Not in the file" : "Choose a column"}</option>
@@ -193,8 +193,8 @@ export function ImportPage() {
             device and is not uploaded. Rows you have already imported are skipped.
           </CardDescription>
         </CardHeader>
-        <div className="grid gap-3">
-          <div className="grid gap-1.5">
+        <div className="grid grid-cols-1 gap-3">
+          <div className="grid grid-cols-1 gap-1.5">
             <Label htmlFor="import-account">Account</Label>
             <NativeSelect id="import-account" value={accountId} disabled={!!file} onChange={(e) => setAccountId(e.target.value)}>
               <option value="">Choose the account this statement is for</option>
@@ -232,9 +232,9 @@ export function ImportPage() {
             <CardTitle>Match the columns</CardTitle>
             <CardDescription>BudgetBook guessed these from the headings. Change any that are wrong.</CardDescription>
           </CardHeader>
-          <div className="grid gap-3 sm:grid-cols-2">
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
             <ColumnSelect id="map-date" label="Date" value={mapping.date} headers={headers} onChange={(v) => set({ date: v })} />
-            <div className="grid gap-1.5">
+            <div className="grid grid-cols-1 gap-1.5">
               <Label htmlFor="map-date-format">Date format</Label>
               <NativeSelect id="map-date-format" value={mapping.dateFormat} onChange={(e) => set({ dateFormat: e.target.value as DateFormat })}>
                 {(Object.keys(DATE_FORMATS) as DateFormat[]).map((f) => <option key={f} value={f}>{DATE_FORMATS[f]}</option>)}
@@ -244,7 +244,7 @@ export function ImportPage() {
             <ColumnSelect id="map-reference" label="Reference" optional value={mapping.reference} headers={headers} onChange={(v) => set({ reference: v })} />
             <ColumnSelect id="map-amount" label="Amount (one column)" optional value={mapping.amount} headers={headers} onChange={(v) => set({ amount: v, ...(v != null ? { debit: null, credit: null } : {}) })} />
             {mapping.amount != null ? (
-              <div className="grid gap-1.5">
+              <div className="grid grid-cols-1 gap-1.5">
                 <Label htmlFor="map-sign">Money out is shown as</Label>
                 <NativeSelect id="map-sign" value={mapping.outIs} onChange={(e) => set({ outIs: e.target.value as ColumnMapping["outIs"] })}>
                   <option value="negative">A negative amount (-500)</option>
@@ -305,7 +305,7 @@ export function ImportPage() {
                     {st.status === "problem" && <p className="text-xs text-destructive">Left out: {st.message}</p>}
                   </div>
                   {c && !off && c.include && r.amount != null && (
-                    <div className="grid gap-2 pl-8 sm:grid-cols-2">
+                    <div className="grid grid-cols-1 gap-2 pl-8 sm:grid-cols-2">
                       <NativeSelect aria-label={`What row ${r.line} is`} value={c.kind} onChange={(e) => setChoice(r.line, withKind(c, e.target.value as RowChoice["kind"], ledger.categories))}>
                         {kindsFor(account.kind, r.amount).map((k) => <option key={k} value={k}>{KIND_LABEL[k]}</option>)}
                       </NativeSelect>
