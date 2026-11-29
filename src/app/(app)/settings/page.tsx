@@ -1,4 +1,5 @@
 import { BackupSection } from "@/features/backup/backup-section";
+import { LockSection } from "@/features/lock/lock-section";
 import { AccountSection } from "@/features/settings/account-section";
 import { ProfileSection } from "@/features/settings/profile-section";
 import { RemindersSection } from "@/features/reminders/reminders-section";
@@ -30,6 +31,7 @@ export default function SettingsPage() {
         </Card>
       </Link>
       <RemindersSection />
+      <LockSection />
       <SyncCenter />
       <BackupSection />
       <AccountSection />

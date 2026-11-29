@@ -9,7 +9,7 @@ import type { BudgetBookDB } from "@/data/local/db";
 import { useAuth } from "@/features/auth/auth-provider";
 import { saveFile } from "@/features/reports/save-file";
 import { useSync, useSyncStatus } from "@/features/sync/sync-provider";
-import { BackupError, makeBackup, parseBackup, planRestore, type RestorePlan } from "./backup";
+import { BackupError, makeBackup, openBackup, planRestore, sealBackup, type RestorePlan } from "./backup";
 
 async function readBackupSource(db: BudgetBookDB) {
   const [profile, accounts, credit_card_details, loan_details, categories, recurring_rules, budgets, journal_entries, postings, attachments] = await Promise.all([
@@ -58,7 +58,7 @@ export function BackupSection() {
     try {
       const now = new Date();
       const file = makeBackup(await readBackupSource(db), now.toISOString());
-      const blob = new Blob([JSON.stringify(file)], { type: "application/json" });
+      const blob = new Blob([await sealBackup(file)], { type: "application/json" });
       const result = await saveFile(blob, `budgetbook-backup-${now.toISOString().slice(0, 10)}.json`);
       if (result !== "cancelled") toast.success(pending > 0 ? "Backup ready. It includes changes not synced yet." : "Backup ready");
     } catch (e) {
@@ -71,7 +71,7 @@ export function BackupSection() {
   async function choose(file: File) {
     if (!db || !user) return;
     try {
-      const backupFile = parseBackup(await file.text());
+      const backupFile = await openBackup(await file.text());
       const [accounts, categories, entries] = await Promise.all([
         db.accounts.toArray(),
         db.categories.toArray(),

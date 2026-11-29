@@ -3,7 +3,7 @@ import { recurrenceEntryId, recurrencePostingId } from "@/domain/ids";
 import { buildPostings, type EntryDraft } from "@/domain/posting-rules";
 import { accountBalances, balanceSheet, livePostings, periodTotals, type Ledger } from "@/domain/reports";
 import { accountClassOf, type Account, type AccountKind, type Category, type JournalEntry, type Posting } from "@/domain/types";
-import { BackupError, makeBackup, parseBackup, planRestore, type BackupFile, type RestoreTarget } from "../backup";
+import { BackupError, makeBackup, openBackup, parseBackup, planRestore, sealBackup, type BackupFile, type RestoreTarget } from "../backup";
 
 const base = { user_id: "old-user", version: 3, created_at: "2026-01-01T00:00:00Z", updated_at: "2026-01-01T00:00:00Z", deleted_at: null, change_seq: 9 };
 const account = (id: string, kind: AccountKind, extra: Partial<Account> = {}): Account => ({
@@ -110,6 +110,22 @@ describe("backup", () => {
     const orphan = structuredClone(file) as BackupFile;
     orphan.journal_entries[1].postings[0].account_id = "nowhere";
     expect(() => parseBackup(JSON.stringify(orphan))).toThrow("missing account");
+  });
+});
+
+describe("checksum", () => {
+  it("opens a sealed backup, and refuses one changed after it was made", async () => {
+    const text = await sealBackup(makeBackup(source, "2026-11-29T10:00:00Z"));
+    expect(JSON.parse(text).checksum).toMatch(/^[0-9a-f]{64}$/);
+    expect((await openBackup(text)).journal_entries).toHaveLength(7);
+    // move money between two lines of one transaction: still balanced, but not what was saved
+    const edited = JSON.parse(text);
+    edited.journal_entries[1].postings[0].amount += 100;
+    edited.journal_entries[1].postings[1].amount -= 100;
+    await expect(openBackup(JSON.stringify(edited))).rejects.toThrow("changed or damaged");
+    const { checksum: _c, ...unsealed } = edited;
+    void _c;
+    await expect(openBackup(JSON.stringify(unsealed))).rejects.toThrow("changed or damaged");
   });
 });
 

@@ -32,6 +32,30 @@ export interface BackupFile {
   journal_entries: (Row & { postings: PostingInput[] })[];
   /** Receipt photos stay in the cloud account; they are not in the file. */
   receipts_left_out: number;
+  /** SHA-256 of the file without this field, so a damaged or edited file is caught before restoring. */
+  checksum?: string;
+}
+
+async function sha256(text: string): Promise<string> {
+  const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(text));
+  return [...new Uint8Array(digest)].map((b) => b.toString(16).padStart(2, "0")).join("");
+}
+
+/** The backup with its checksum, as the text to save. */
+export async function sealBackup(file: BackupFile): Promise<string> {
+  const { checksum: _c, ...body } = file;
+  void _c;
+  return JSON.stringify({ ...body, checksum: await sha256(JSON.stringify(body)) });
+}
+
+/** Read, check and verify a saved backup. Throws BackupError with a message for the person. */
+export async function openBackup(text: string): Promise<BackupFile> {
+  const file = parseBackup(text);
+  const { checksum, ...body } = file;
+  if (!checksum || checksum !== (await sha256(JSON.stringify(body)))) {
+    throw new BackupError("This backup has been changed or damaged since it was made, so it cannot be restored.");
+  }
+  return file;
 }
 
 export interface BackupSource {
