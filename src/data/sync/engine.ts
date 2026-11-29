@@ -177,6 +177,13 @@ export class SyncEngine {
         } else if (row && laterForRow.length === 0) {
           await table.put({ ...row, _pending: 0, _server: null });
         }
+        if (result.restore && laterForRow.length === 0) {
+          // the server already had this row (a recurring occurrence another device
+          // generated first, or one deleted there): take the server's copy
+          const set = toRestore.get(item.entity) ?? new Set<string>();
+          set.add(item.row_id);
+          toRestore.set(item.entity, set);
+        }
         return;
       }
 

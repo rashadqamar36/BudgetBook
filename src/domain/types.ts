@@ -138,6 +138,10 @@ export interface Profile extends SyncedRow {
   money_format: import("./money").MoneyFormat;
   week_start: number;
   app_lock_enabled: boolean;
+  /** Push reminders for bills, card dues and budgets */
+  reminders_enabled: boolean;
+  /** How many days ahead a bill reminder is sent (0 to 14) */
+  reminder_days_before: number;
 }
 
 export interface CreditCardDetails extends SyncedRow {
@@ -157,6 +161,8 @@ export interface RecurringTemplate {
   type: EntryType;
   description?: string | null;
   payee_or_source?: string | null;
+  payment_method?: string | null;
+  reference?: string | null;
   postings: PostingInput[];
 }
 

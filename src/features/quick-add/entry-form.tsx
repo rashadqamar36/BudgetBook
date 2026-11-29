@@ -8,18 +8,22 @@ import { formatMoney, minorToInput, parseAmount } from "@/domain/money";
 import { NativeSelect } from "@/components/ui/native-select";
 import { isCashLike, ENTRY_LABELS } from "@/domain/reports";
 import { PAYMENT_METHODS, readEntry, suggestedPaymentMethod } from "@/domain/transactions";
-import type { Account } from "@/domain/types";
+import { budgetMonth, crossedBudgets, withEntry } from "@/domain/budgets";
+import { recurrenceEntryId } from "@/domain/ids";
+import { formatDay, monthKey } from "@/domain/periods";
+import type { Account, PostingInput } from "@/domain/types";
 import { addReceipt, removeReceipt } from "@/features/attachments/receipt-file";
 import { ReceiptPicker, type DraftReceipt } from "@/features/attachments/receipts";
 import { useAuth } from "@/features/auth/auth-provider";
 import { NewCategoryInline } from "@/features/categories/category-form";
 import type { LiveLedger } from "@/features/ledger/use-ledger";
 import { useMoney } from "@/features/profile/use-money";
+import { advanceRule, ruleEntryFields } from "@/features/recurring/prepare-recurring";
 import { useSync } from "@/features/sync/sync-provider";
 import { cn } from "@/lib/utils";
 import { AccountSelect, AmountInput, CategorySelect, Field, Input } from "./fields";
 import { prepareEntry } from "./prepare";
-import { useQuickAdd, type EntryPreset, type QuickAddType } from "./store";
+import { useQuickAdd, type EntryPreset, type Occurrence, type QuickAddType } from "./store";
 
 export const QUICK_TYPES: { type: QuickAddType; label: string; icon: LucideIcon }[] = [
   { type: "expense", label: "Expense", icon: Minus },
@@ -60,10 +64,10 @@ function usable<T extends { id: string; deleted_at: string | null; archived_at: 
   return rows.filter((r) => keep.has(r.id) || (!r.deleted_at && !r.archived_at));
 }
 
-export function EntryForm({ ledger, type, preset, editId, copyOf }: { ledger: LiveLedger; type: QuickAddType; preset?: EntryPreset; editId?: string; copyOf?: string }) {
+export function EntryForm({ ledger, type, preset, editId, copyOf, occurrence }: { ledger: LiveLedger; type: QuickAddType; preset?: EntryPreset; editId?: string; copyOf?: string; occurrence?: Occurrence }) {
   const { db, write } = useSync();
   const { user } = useAuth();
-  const { today, format } = useMoney();
+  const { today, format, currency, money } = useMoney();
   const { switchType, openAccount, close } = useQuickAdd();
 
   // The saved entry this form edits (editId) or copies (copyOf), read back into fields.
@@ -77,7 +81,11 @@ export function EntryForm({ ledger, type, preset, editId, copyOf }: { ledger: Li
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [sourceId]);
   const editing = editId && source ? source : null;
-  const f = source?.fields ?? null;
+  // Recording one date of a recurring rule: start from the rule's transaction.
+  const rule = occurrence ? (ledger.rules ?? []).find((r) => r.id === occurrence.ruleId && !r.deleted_at) ?? null : null;
+  const occurrenceId = occurrence ? recurrenceEntryId(occurrence.ruleId, occurrence.date) : null;
+  const alreadyRecorded = !!occurrenceId && ledger.entries.some((e) => e.id === occurrenceId);
+  const f = source?.fields ?? (rule ? ruleEntryFields(rule) : null);
   const keep = new Set([f?.fromAccountId, f?.toAccountId, f?.cardAccountId, f?.categoryId].filter((x): x is string => !!x && !!editing));
 
   const accounts = usable(ledger.accounts, keep).filter((a) => !a.is_system).sort((a, b) => a.sort_order - b.sort_order || a.name.localeCompare(b.name));
@@ -93,7 +101,7 @@ export function EntryForm({ ledger, type, preset, editId, copyOf }: { ledger: Li
 
   const initialAmount = f?.amount ?? preset?.amount;
   const [amount, setAmount] = useState(() => (initialAmount ? minorToInput(initialAmount, format.decimals) : ""));
-  const [date, setDate] = useState(editing ? editing.entry.occurred_on : today);
+  const [date, setDate] = useState(editing ? editing.entry.occurred_on : occurrence?.date ?? today);
   // Empty until the person chooses; until then the last-used (or first) account is shown.
   // Worked out on every render, so an account added a moment ago is picked up.
   const [fromChoice, setFrom] = useState(f?.fromAccountId ?? preset?.fromAccountId ?? "");
@@ -103,12 +111,12 @@ export function EntryForm({ ledger, type, preset, editId, copyOf }: { ledger: Li
   const toAccountId = toChoice || (type === "transfer" ? pick(cashLike, "to", fromAccountId) : pick(cashLike, "into"));
   const cardAccountId = cardChoice || pick(cards, "card");
   const [categoryId, setCategory] = useState(f?.categoryId ?? "");
-  const [description, setDescription] = useState(source?.entry.description ?? "");
+  const [description, setDescription] = useState(source?.entry.description ?? rule?.description ?? "");
   const [notes, setNotes] = useState(source?.entry.notes ?? "");
-  const [sourceName, setSourceName] = useState(source?.entry.payee_or_source ?? "");
-  const [reference, setReference] = useState(editing?.entry.reference ?? "");
+  const [sourceName, setSourceName] = useState(source?.entry.payee_or_source ?? rule?.template.payee_or_source ?? "");
+  const [reference, setReference] = useState(editing?.entry.reference ?? rule?.template.reference ?? "");
   // null: follow the account (cash is "Cash"); "" or a key: the person's choice
-  const [methodChoice, setMethod] = useState<string | null>(source ? source.entry.payment_method ?? "" : null);
+  const [methodChoice, setMethod] = useState<string | null>(source ? source.entry.payment_method ?? "" : rule ? rule.template.payment_method ?? "" : null);
   const paymentMethod = methodChoice ?? suggestedPaymentMethod(ledger.accountsById.get(fromAccountId)?.kind);
   const savedReceipts = editing ? ledger.attachments.filter((a) => a.entry_id === editing.entry.id) : [];
   const [drafts, setDrafts] = useState<DraftReceipt[]>([]);
@@ -141,9 +149,19 @@ export function EntryForm({ ledger, type, preset, editId, copyOf }: { ledger: Li
     setErrors({});
     setSaving(true);
     try {
-      const { id, write: change } = result.value;
+      let { id, write: change } = result.value;
+      if (occurrence && rule && change) {
+        // the occurrence's own id, so no other device can record this date again
+        id = occurrenceId!;
+        change = { ...change, id, data: { ...change.data, recurring_rule_id: rule.id, recurrence_date: occurrence.date } };
+      }
+      const alerts = change?.data?.postings && hasCategory ? budgetAlertsAfter(id, change.data.postings as PostingInput[], date) : [];
       const receiptsChanged = takesReceipt && (drafts.length > 0 || removed.size > 0);
       if (change) await write(change);
+      if (occurrence && rule && change) {
+        const advance = advanceRule(rule, ledger.entries, [occurrence.date]);
+        if (advance) await write(advance);
+      }
       if (receiptsChanged && db && user) {
         // the entry is saved; a receipt that cannot be kept must not make it look unsaved
         try {
@@ -156,6 +174,10 @@ export function EntryForm({ ledger, type, preset, editId, copyOf }: { ledger: Li
       if (!editing) remember({ from: type === "income" ? undefined : fromAccountId, into: type === "income" ? toAccountId : undefined, to: type === "transfer" ? toAccountId : undefined, card: needsCard ? cardAccountId : undefined });
       const value = formatMoney(parseAmount(amount, format.decimals)!, format);
       toast.success(editing ? (change || receiptsChanged ? `${ENTRY_LABELS[type]} updated` : "Nothing changed") : `${ENTRY_LABELS[type]} of ${value} saved`);
+      for (const a of alerts) {
+        if (a.status === "over") toast.error(`${a.categoryName} budget is over by ${money(-a.remaining)}`);
+        else toast.warning(`${a.categoryName} budget is at ${a.percent}%. ${money(a.remaining)} left this month.`);
+      }
       if (again && !editing) {
         setAmount("");
         setDescription("");
@@ -173,6 +195,22 @@ export function EntryForm({ ledger, type, preset, editId, copyOf }: { ledger: Li
     }
   };
 
+  /** Budgets this save pushes past their alert level or over (in the month of the entry). */
+  function budgetAlertsAfter(entryId: string, postings: PostingInput[], occurredOn: string) {
+    const month = monthKey(occurredOn);
+    const budgets = ledger.budgets ?? [];
+    if (!budgets.some((b) => !b.deleted_at && monthKey(b.month) === month)) return [];
+    const before = budgetMonth(month, budgets, ledger.categories, ledger.live, currency);
+    const after = budgetMonth(month, budgets, ledger.categories, withEntry(ledger.live, entryId, postings, occurredOn, type), currency);
+    return crossedBudgets(before, after);
+  }
+
+  if (occurrence && !rule) {
+    return <p className="text-sm text-muted-foreground">This recurring transaction was deleted.</p>;
+  }
+  if (alreadyRecorded) {
+    return <p className="text-sm text-muted-foreground">This one is already recorded. You can find it in Activity.</p>;
+  }
   if (sourceId && !source) {
     return <p className="text-sm text-muted-foreground">This transaction was deleted.</p>;
   }
@@ -182,7 +220,12 @@ export function EntryForm({ ledger, type, preset, editId, copyOf }: { ledger: Li
 
   return (
     <div className="flex flex-col gap-5">
-      <div role="tablist" aria-label="Transaction type" className="-mx-5 flex gap-2 overflow-x-auto px-5 pb-1 [scrollbar-width:none]">
+      {occurrence && rule && (
+        <p className="-mb-1 rounded-xl bg-accent/60 px-3 py-2 text-sm">
+          <span className="font-medium">{rule.description}</span>, due {formatDay(occurrence.date, "long")}. Change the amount if this one is different.
+        </p>
+      )}
+      {!occurrence && <div role="tablist" aria-label="Transaction type" className="-mx-5 flex gap-2 overflow-x-auto px-5 pb-1 [scrollbar-width:none]">
         {QUICK_TYPES.map(({ type: t, label, icon: Icon }) => (
           <button
             key={t}
@@ -198,7 +241,7 @@ export function EntryForm({ ledger, type, preset, editId, copyOf }: { ledger: Li
             <Icon className="size-4" /> {label}
           </button>
         ))}
-      </div>
+      </div>}
       <p className="-mt-2 text-sm text-muted-foreground">{HELP[type]}</p>
 
       {missing ? (
@@ -311,7 +354,7 @@ export function EntryForm({ ledger, type, preset, editId, copyOf }: { ledger: Li
           {errors.form && <p role="alert" className="rounded-xl bg-destructive/10 px-3 py-2 text-sm text-destructive">{errors.form}</p>}
 
           <div className="flex flex-col-reverse gap-2 pt-1 sm:flex-row sm:justify-end">
-            {editing ? (
+            {editing || occurrence ? (
               <Button type="button" variant="outline" disabled={saving} onClick={close}>Cancel</Button>
             ) : (
               <Button type="button" variant="outline" disabled={saving} onClick={() => void submit(true)}>

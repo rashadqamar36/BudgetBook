@@ -6,7 +6,9 @@ import { useLedger } from "@/features/ledger/use-ledger";
 import { cn } from "@/lib/utils";
 import { AccountForm } from "@/features/accounts/account-form";
 import { AdjustForm } from "@/features/accounts/adjust-form";
+import { BudgetForm } from "@/features/budgets/budget-form";
 import { CategoryForm } from "@/features/categories/category-form";
+import { RuleForm } from "@/features/recurring/rule-form";
 import { EntryDetails } from "@/features/transactions/entry-details";
 import { EntryForm } from "./entry-form";
 import { useQuickAdd } from "./store";
@@ -19,10 +21,15 @@ export function QuickAddSheet() {
   const ledger = useLedger();
   const editing = view?.kind === "account" && view.accountId ? ledger?.accountsById.get(view.accountId) : undefined;
   const category = view?.kind === "category" && view.categoryId ? ledger?.categoriesById.get(view.categoryId) : undefined;
+  const rule = view?.kind === "rule" && view.ruleId ? ledger?.rules?.find((r) => r.id === view.ruleId) : undefined;
   const title = !view
     ? ""
     : view.kind === "entry"
-      ? view.editId ? "Edit transaction" : view.copyOf ? "Duplicate transaction" : "Quick add"
+      ? view.editId ? "Edit transaction" : view.copyOf ? "Duplicate transaction" : view.occurrence ? "Record recurring" : "Quick add"
+      : view.kind === "rule"
+        ? rule ? `Edit ${rule.description ?? "recurring"}` : "Add recurring"
+      : view.kind === "budget"
+        ? view.budgetId ? "Edit budget" : "Set a budget"
       : view.kind === "details"
         ? "Transaction"
         : view.kind === "category"
@@ -39,7 +46,7 @@ export function QuickAddSheet() {
           description={view.kind === "account" && !editing ? "A bank account, cash wallet, other account or credit card." : undefined}
           onOpenAutoFocus={(e) => {
             // The amount field focuses itself; other views open without popping the keyboard.
-            if (view.kind !== "entry" || view.editId) e.preventDefault();
+            if ((view.kind !== "entry" && view.kind !== "budget" && !(view.kind === "rule" && !view.ruleId)) || (view.kind === "entry" && view.editId)) e.preventDefault();
           }}
         >
           {!ledger ? null : view.kind === "account" ? (
@@ -50,8 +57,12 @@ export function QuickAddSheet() {
             <EntryDetails key={openCount} ledger={ledger} entryId={view.entryId} />
           ) : view.kind === "category" ? (
             <CategoryForm key={openCount} ledger={ledger} categoryId={view.categoryId} kindHint={view.kindHint} />
+          ) : view.kind === "rule" ? (
+            <RuleForm key={openCount} ledger={ledger} ruleId={view.ruleId} />
+          ) : view.kind === "budget" ? (
+            <BudgetForm key={openCount} ledger={ledger} month={view.month} budgetId={view.budgetId} />
           ) : (
-            <EntryForm key={openCount} ledger={ledger} type={view.type} preset={view.preset} editId={view.editId} copyOf={view.copyOf} />
+            <EntryForm key={openCount} ledger={ledger} type={view.type} preset={view.preset} editId={view.editId} copyOf={view.copyOf} occurrence={view.occurrence} />
           )}
         </SheetContent>
       )}

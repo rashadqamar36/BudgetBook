@@ -6,6 +6,7 @@ import { usePathname } from "next/navigation";
 import { AppLogo } from "./app-logo";
 import { SyncBadge } from "./sync-badge";
 import { QuickAddButton, QuickAddSheet } from "@/features/quick-add/quick-add-sheet";
+import { RecurringRunner } from "@/features/recurring/use-recurring-runner";
 import { cn } from "@/lib/utils";
 
 interface NavItem {
@@ -70,6 +71,7 @@ export function AppShell({ title, children }: { title: string; children: React.R
 
         <QuickAddButton variant="fab" />
         <QuickAddSheet />
+        <RecurringRunner />
 
         {/* Mobile bottom navigation */}
         <nav

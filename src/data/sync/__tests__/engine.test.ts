@@ -29,6 +29,10 @@ class FakeServer implements SyncTransport {
     const base = { mutation_id: m.mutation_id, id: m.id, entity: m.entity };
     if (m.data.name === "BAD") return { ...base, status: "rejected", error: "name not allowed" };
     const cur = this.rows.get(m.id);
+    if (cur && m.base_version == null && m.entity === "journal_entries" && m.data.recurring_rule_id) {
+      // like the server: a recurring occurrence another device already wrote is not a duplicate
+      return { ...base, status: "applied", version: cur.version, change_seq: cur.change_seq, restore: true };
+    }
     if (cur && cur.version !== m.base_version) {
       const financial = ["type", "occurred_on", "status", "postings"];
       if (m.entity === "journal_entries" && (m.op === "delete" || m.changed.some((c) => financial.includes(c)))) {
@@ -163,6 +167,34 @@ describe("SyncEngine", () => {
     const local = await db.postings.where("entry_id").equals(ENTRY).toArray();
     expect(local.find((p) => p.category_id)?.amount).toBe(700);
     expect((conflict.client_data.postings as { amount: number }[])[1].amount).toBe(900);
+  });
+
+  it("a recurring occurrence generated on two devices is kept once, with no conflict", async () => {
+    const occurrence = (description: string) => ({
+      type: "expense", occurred_on: "2026-11-01", recurring_rule_id: "rule-1", recurrence_date: "2026-11-01", description,
+      postings: [
+        { id: `${description}-1`, account_id: ACC, amount: -500, currency: "PKR" },
+        { id: `${description}-2`, category_id: "food", amount: 500, currency: "PKR" },
+      ],
+    });
+    await writeLocal(db, { entity: "journal_entries", op: "upsert", id: ENTRY, data: occurrence("first") });
+    await engine.sync();
+
+    const db2 = new BudgetBookDB(`test-${++n}`);
+    await db2.open();
+    try {
+      const engine2 = new SyncEngine(db2, server, "device-2");
+      // device 2 was offline and generated the same occurrence before it ever pulled
+      await writeLocal(db2, { entity: "journal_entries", op: "upsert", id: ENTRY, data: occurrence("second") });
+      const snap = await engine2.sync();
+      expect(snap.state).toBe("idle");
+      expect(snap.conflicts).toBe(0);
+      expect(await db2.journal_entries.get(ENTRY)).toMatchObject({ description: "first", version: 1, _pending: 0 });
+      expect((await db2.postings.where("entry_id").equals(ENTRY).toArray()).map((p) => p.id).sort()).toEqual(["first-1", "first-2"]);
+    } finally {
+      db2.close();
+      await db2.delete();
+    }
   });
 
   it("a rejected change stays visible until the person fixes or discards it", async () => {
