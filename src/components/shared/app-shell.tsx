@@ -5,6 +5,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { AppLogo } from "./app-logo";
 import { SyncBadge } from "./sync-badge";
+import { QuickAddButton, QuickAddSheet } from "@/features/quick-add/quick-add-sheet";
 import { cn } from "@/lib/utils";
 
 interface NavItem {
@@ -34,6 +35,7 @@ export function AppShell({ title, children }: { title: string; children: React.R
       {/* Desktop sidebar */}
       <aside className="sticky top-0 hidden h-dvh flex-col gap-8 border-r bg-card/60 px-4 py-6 backdrop-blur md:flex">
         <Link href="/dashboard/" className="px-2"><AppLogo /></Link>
+        <QuickAddButton variant="sidebar" />
         <nav aria-label="Main" className="flex flex-col gap-1">
           {NAV_ITEMS.map(({ href, label, icon: Icon }) => {
             const active = isActive(pathname, href);
@@ -65,6 +67,9 @@ export function AppShell({ title, children }: { title: string; children: React.R
         </header>
 
         <main className="mx-auto w-full max-w-5xl flex-1 px-4 py-6 pb-28 md:px-8 md:pb-10">{children}</main>
+
+        <QuickAddButton variant="fab" />
+        <QuickAddSheet />
 
         {/* Mobile bottom navigation */}
         <nav

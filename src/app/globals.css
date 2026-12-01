@@ -30,6 +30,14 @@
   --input: oklch(0.91 0.005 260);
   --ring: oklch(0.52 0.19 265);
   --shadow-card: 0 1px 2px oklch(0 0 0 / 0.04), 0 8px 24px oklch(0 0 0 / 0.05);
+
+  /* Charts: validated categorical pair (blue, orange), recessive grid and axis */
+  --chart-1: #257de0;
+  --chart-2: #f47230;
+  --chart-muted: #b4b9c2;
+  --chart-grid: #e7e8eb;
+  --chart-axis: #c2c5cb;
+  --chart-track: #dbe8fb;
 }
 
 .dark {
@@ -54,6 +62,13 @@
   --input: oklch(1 0 0 / 0.12);
   --ring: oklch(0.68 0.16 265);
   --shadow-card: 0 1px 2px oklch(0 0 0 / 0.3), 0 8px 24px oklch(0 0 0 / 0.25);
+
+  --chart-1: #338ced;
+  --chart-2: #e76624;
+  --chart-muted: #6e737c;
+  --chart-grid: #2c2f35;
+  --chart-axis: #464a52;
+  --chart-track: #1d3250;
 }
 
 @theme inline {
@@ -84,6 +99,12 @@
   --radius-lg: var(--radius);
   --radius-xl: calc(var(--radius) + 4px);
   --shadow-card: var(--shadow-card);
+  --color-chart-1: var(--chart-1);
+  --color-chart-2: var(--chart-2);
+  --color-chart-muted: var(--chart-muted);
+  --color-chart-grid: var(--chart-grid);
+  --color-chart-axis: var(--chart-axis);
+  --color-chart-track: var(--chart-track);
 }
 
 @layer base {

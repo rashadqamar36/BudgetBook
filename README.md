@@ -14,8 +14,8 @@ Architecture and the full plan: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
 | Phase | Scope | State |
 | --- | --- | --- |
 | 1 | Architecture | Approved |
-| 2 | Project setup, Supabase schema and security, auth, offline data layer and sync engine, PWA | **This release** |
-| 3 | Dashboard, navigation, light and dark mode | Next |
+| 2 | Project setup, Supabase schema and security, auth, offline data layer and sync engine, PWA | Done |
+| 3 | Dashboard, navigation, Quick Add, light and dark mode | **This release** |
 | 4 to 9 | Accounts and cards, transactions, budgets and recurring, reports, sync hardening, release | Planned |
 
 ## Tech stack
@@ -84,9 +84,9 @@ Open <http://localhost:3000>, create an account (local email confirmation is off
 | `pnpm build` | Production build into `out/`, then builds the service worker |
 | `pnpm start` | Serve the production build locally on port 3000 |
 | `pnpm lint` / `pnpm typecheck` | ESLint and TypeScript checks |
-| `pnpm test` | Unit tests: money, posting rules, local database and sync engine |
+| `pnpm test` | Unit tests: money, posting rules, dashboard figures, Quick Add validation, local database and sync engine |
 | `pnpm db:test` | Database tests (pgTAP): ledger rules, RLS isolation, sync, idempotency, conflicts |
-| `pnpm test:e2e` | End-to-end test of the offline-sync flow (needs `pnpm build` and `pnpm db:start`; install browsers once with `pnpm exec playwright install chromium webkit`) |
+| `pnpm test:e2e` | End-to-end tests: offline sync, and dashboard figures after a round trip to the server (needs `pnpm build` and `pnpm db:start`; install browsers once with `pnpm exec playwright install chromium webkit`) |
 | `pnpm db:reset` | Recreate the local database from the migrations |
 | `pnpm pwa:assets` | Regenerate icons and iPhone splash screens from `assets/icon.svg` |
 

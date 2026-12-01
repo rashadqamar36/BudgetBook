@@ -41,3 +41,23 @@ The same rules are enforced twice: in `src/domain/posting-rules.ts` (instant fee
 3. `sync_pull(device_id, since, limit)` returns every row with `change_seq > since`, entries with their postings, in pages.
 4. Pull never overwrites a row with unsent local changes; the server copy is kept aside to restore if the local change loses a conflict.
 5. Sync runs on launch, on return to the foreground, on reconnect, 2 seconds after a write, and every 60 seconds while open (iOS Safari has no Background Sync).
+
+## Dashboard figures
+
+All figures are calculated on the device from the ledger (`src/domain/reports.ts`), so they work offline and update as soon as a change is saved or synced. Nothing is stored or hard-coded.
+
+| Figure | Formula |
+| --- | --- |
+| Account balance | Sum of the account's postings dated on or before the end of the period (or today, if earlier) |
+| Total assets | Balances of bank, savings, current, cash, loans given and other assets |
+| Total liabilities | What is owed on credit cards, loans taken and other liabilities (shown as a positive number) |
+| Net worth | Total assets minus total liabilities |
+| Bank balance / cash | Balances of bank, savings and current accounts / cash accounts |
+| Card outstanding | What is owed across credit cards |
+| Income | Minus the sum of postings to income categories in the period |
+| Spending | Sum of postings to expense categories in the period (refunds reduce it) |
+| Saved | Income minus spending; the savings rate is saved divided by income |
+| Budget used | Spending in budgeted categories (subcategories roll up) divided by the budgets for every month the period touches; nested budgets are not counted twice |
+| Upcoming bills | Repeating payments not yet entered, and card statements with money still owed after later payments, due in the next 30 days or already late |
+
+Rules that follow from the ledger: transfers, card payments, loan principal and opening balances have no category lines, so they never count as income or spending; a card purchase is spending once, when it happens; deleted and void entries are ignored; amounts in another currency are left out of totals and flagged, never converted with an invented rate. Account class comes from the account kind, so an account created offline counts before its first sync.
