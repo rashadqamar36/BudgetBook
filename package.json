@@ -50,7 +50,7 @@
     "@playwright/test": "1.63.0",
     "@serwist/build": "9.6.0",
     "@tailwindcss/turbopack": "4.3.3",
-    "@types/node": "^20",
+    "@types/node": "^26",
     "@types/react": "^19",
     "@types/react-dom": "^19",
     "esbuild": "^0.28.2",
