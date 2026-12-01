@@ -118,7 +118,7 @@ Recommended: **Vercel** for the app, **Supabase Cloud** (region: *South Asia (Mu
    ```powershell
    pnpm exec supabase login
    pnpm exec supabase link --project-ref <your-project-ref>
-   pnpm exec supabase db push
+   pnpm exec supabase db push --remote
    ```
 3. In **Authentication > URL Configuration**, set the Site URL to your Vercel domain and add `https://<your-domain>/auth/callback/` to the redirect URLs.
 4. In **Authentication > Providers > Email**, keep email confirmation on. In **Authentication > Policies / Password**, require at least 10 characters with lowercase, uppercase and digits, and enable leaked-password protection. Optionally enable TOTP multi-factor.
