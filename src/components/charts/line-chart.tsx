@@ -37,14 +37,19 @@ export function LineChart({
 }) {
   const [ref, width] = useWidth<HTMLDivElement>();
   const [hover, setHover] = useState<number | null>(null);
-  const max = Math.max(0, ...series.flatMap((s) => s.values));
-  const ticks = niceTicks(max);
+  const all = series.flatMap((s) => s.values);
+  const max = Math.max(0, ...all);
+  const min = Math.min(0, ...all);
+  // below zero too (net worth or savings can be negative), with a tick at 0
+  const below = min < 0 ? niceTicks(-min).map((t) => -t).filter((t) => t < 0).reverse() : [];
+  const ticks = [...below, ...niceTicks(max)];
   const top = ticks[ticks.length - 1] || 1;
+  const bottom = below[0] ?? 0;
   const plotW = Math.max(0, width - PAD.left - PAD.right);
   const plotH = HEIGHT - PAD.top - PAD.bottom;
   const n = Math.max(length, 2);
   const x = (i: number) => PAD.left + (i / (n - 1)) * plotW;
-  const y = (v: number) => PAD.top + plotH - (Math.max(0, v) / top) * plotH;
+  const y = (v: number) => PAD.top + plotH - ((Math.max(bottom, v) - bottom) / (top - bottom)) * plotH;
   const path = (vals: number[]) => vals.map((v, i) => `${i ? "L" : "M"}${x(i).toFixed(1)},${y(v).toFixed(1)}`).join("");
   const xTicks = [0, Math.round((n - 1) / 2), n - 1];
 

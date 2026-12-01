@@ -94,3 +94,41 @@ Pure logic in `src/domain/budgets.ts` and `src/domain/recurring.ts`; writes are 
 - **Recurring rules** store a transaction template (built and validated exactly like Quick Add) and a schedule: daily, weekly, monthly (a day of the month; short months use their last day) or yearly, every N, a first date and an optional end date. `next_due_on` is the rule's cursor: the earliest occurrence not dealt with. A new or rescheduled rule starts today or later and never back-fills. *Record it for me* rules are recorded by the app whenever it is open (after the first sync of the session, at most 31 per rule per run); *Remind me* rules show under **Due now** with Record (opens the form prefilled, so a changing bill can be adjusted) and Skip (a void entry). Pause stops a rule; resuming continues from that day. Deleting a rule keeps what it recorded.
 - **No duplicates**: an occurrence's entry id is a UUID v5 of (rule, date), the database allows one entry per (rule, date), and an occurrence with any entry (recorded, skipped or deleted) is never recorded again. When two offline devices both record the same occurrence, the second push meets a row with no base version; `_apply_mutation` treats it as already applied (same money) and the device takes the server's copy, keeps it deleted if it was deleted elsewhere, and files a conflict only if the amounts differ.
 - **Reminders**: `profiles.reminders_enabled` and `reminder_days_before` (0 to 14). `due_reminders()` (service role only) lists remind-me rules due within the lead time or up to a week late, card statements with money owed due within the lead time, and this month's budgets past their alert level or over, excluding anything in `reminder_log`. The `send-reminders` Edge Function sends them with Web Push (VAPID), marks each sent once any device got it, and drops subscriptions the push service reports gone. Subscriptions are saved through `save_push_subscription` / `delete_push_subscription`; the service worker shows the notification and opens the matching screen.
+
+## Reports and exports
+
+Every report is plain data built by `src/domain/report-builder.ts`: summary figures,
+an optional chart series and tables, in minor units of the base currency. The Reports
+screen draws it, and the exports write the same object, so a file always matches the
+screen.
+
+| Report | Period | Built from |
+| --- | --- | --- |
+| Daily income and spending | Any range (first 366 days) | Category lines per day |
+| Monthly summary | A month | Category lines, previous month, balance sheet at month end |
+| Annual summary | A year | Monthly totals, categories, previous year |
+| Spending by category | Any range | Category lines, subcategories under their main category |
+| Account balances | As of the end of the period, never after today | Postings up to that date |
+| Credit card utilization | As of | Card balances against `credit_cards.credit_limit`, 12 month ends |
+| Savings trend | 12 months ending with a month | Income minus spending, running total |
+| Net worth history | 12 months ending with a month | Balance sheet on each month end (today for this month) |
+
+The same rules as the dashboard apply: only category lines are income or spending, so
+transfers, card payments and loan principal never count; a card purchase counts once,
+when it is made; refunds lower their category; deleted and void entries are ignored;
+accounts in another currency are left out and named in a note.
+
+Exports run on the device and work offline:
+
+- **PDF**: jsPDF and jspdf-autotable, loaded only when someone exports. A4, header,
+  figures, the chart as vector shapes, tables, page numbers. The built-in fonts cover
+  Latin-1, so other characters become "?".
+- **Excel**: a hand-written .xlsx (OOXML zipped with fflate): a Summary sheet and one
+  sheet per table. Amounts are real numbers with a `#,##0.00` format, dates are Excel
+  dates, so the file can be summed and sorted.
+- **CSV**: UTF-8 with a byte order mark (Excel opens it correctly), CRLF, one block per
+  table, amounts as plain decimals.
+
+Text that a spreadsheet would run as a formula (starting with `=`, `+`, `-`, `@`) is
+written with a leading apostrophe in both Excel and CSV. On iPhone the file opens the
+share sheet (Save to Files, Mail, WhatsApp); elsewhere it downloads.
