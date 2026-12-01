@@ -6,6 +6,8 @@ import { useLedger } from "@/features/ledger/use-ledger";
 import { cn } from "@/lib/utils";
 import { AccountForm } from "@/features/accounts/account-form";
 import { AdjustForm } from "@/features/accounts/adjust-form";
+import { CategoryForm } from "@/features/categories/category-form";
+import { EntryDetails } from "@/features/transactions/entry-details";
 import { EntryForm } from "./entry-form";
 import { useQuickAdd } from "./store";
 
@@ -16,7 +18,18 @@ export function QuickAddSheet() {
   const close = useQuickAdd((s) => s.close);
   const ledger = useLedger();
   const editing = view?.kind === "account" && view.accountId ? ledger?.accountsById.get(view.accountId) : undefined;
-  const title = !view ? "" : view.kind === "entry" ? "Quick add" : view.kind === "adjust" ? "Correct balance" : editing ? `Edit ${editing.name}` : "Add account";
+  const category = view?.kind === "category" && view.categoryId ? ledger?.categoriesById.get(view.categoryId) : undefined;
+  const title = !view
+    ? ""
+    : view.kind === "entry"
+      ? view.editId ? "Edit transaction" : view.copyOf ? "Duplicate transaction" : "Quick add"
+      : view.kind === "details"
+        ? "Transaction"
+        : view.kind === "category"
+          ? category ? `Edit ${category.name}` : "New category"
+          : view.kind === "adjust"
+            ? "Correct balance"
+            : editing ? `Edit ${editing.name}` : "Add account";
 
   return (
     <Sheet open={view != null} onOpenChange={(open) => !open && close()}>
@@ -25,16 +38,20 @@ export function QuickAddSheet() {
           title={title}
           description={view.kind === "account" && !editing ? "A bank account, cash wallet, other account or credit card." : undefined}
           onOpenAutoFocus={(e) => {
-            // The amount field focuses itself; account forms open without popping the keyboard.
-            if (view.kind === "account") e.preventDefault();
+            // The amount field focuses itself; other views open without popping the keyboard.
+            if (view.kind !== "entry" || view.editId) e.preventDefault();
           }}
         >
           {!ledger ? null : view.kind === "account" ? (
             <AccountForm key={openCount} ledger={ledger} accountId={view.accountId} />
           ) : view.kind === "adjust" ? (
             <AdjustForm key={openCount} ledger={ledger} accountId={view.accountId} />
+          ) : view.kind === "details" ? (
+            <EntryDetails key={openCount} ledger={ledger} entryId={view.entryId} />
+          ) : view.kind === "category" ? (
+            <CategoryForm key={openCount} ledger={ledger} categoryId={view.categoryId} kindHint={view.kindHint} />
           ) : (
-            <EntryForm key={openCount} ledger={ledger} type={view.type} preset={view.preset} />
+            <EntryForm key={openCount} ledger={ledger} type={view.type} preset={view.preset} editId={view.editId} copyOf={view.copyOf} />
           )}
         </SheetContent>
       )}

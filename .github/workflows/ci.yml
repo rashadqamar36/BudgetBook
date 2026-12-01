@@ -59,7 +59,7 @@ jobs:
         with:
           version: 3.4.0 # same as the devDependency; "latest" asks the GitHub API and can be rate limited
       - run: pnpm install --frozen-lockfile
-      - run: supabase start -x realtime,storage-api,imgproxy,studio,edge-runtime,logflare,vector,supavisor
+      - run: supabase start -x realtime,imgproxy,studio,edge-runtime,logflare,vector,supavisor
       - name: Point the app at local Supabase
         run: |
           eval "$(supabase status -o env)"

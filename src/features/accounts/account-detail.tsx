@@ -42,7 +42,7 @@ export function AccountDetail({ id }: { id: string }) {
   const ledger = useLedger();
   const { write } = useSync();
   const { today, currency, money } = useMoney();
-  const { openEntry, openAccount, openAdjust } = useQuickAdd();
+  const { openEntry, openAccount, openAdjust, openDetails } = useQuickAdd();
   const [shown, setShown] = useState(PAGE);
   const [confirmArchive, setConfirmArchive] = useState(false);
 
@@ -168,17 +168,19 @@ export function AccountDetail({ id }: { id: string }) {
               const e = view.summaries.get(row.entryId)!;
               const up = row.change > 0;
               return (
-                <li key={row.entryId} className="flex items-center gap-3 border-b py-2.5 last:border-0">
-                  <div className="min-w-0 flex-1">
-                    <p className="truncate text-sm font-medium">{e.title}</p>
-                    <p className="truncate text-xs text-muted-foreground">{formatDay(row.date)} · {e.detail}</p>
-                  </div>
-                  <div className="shrink-0 text-right">
-                    <p className={cn("text-sm font-semibold tabular-nums", !liability && up && "text-success")}>
+                <li key={row.entryId} className="border-b last:border-0">
+                  <button type="button" onClick={() => openDetails(row.entryId)} className="flex w-full items-center gap-3 py-2.5 text-left">
+                  <span className="block min-w-0 flex-1">
+                    <span className="block truncate text-sm font-medium">{e.title}</span>
+                    <span className="block truncate text-xs text-muted-foreground">{formatDay(row.date)} · {e.detail}</span>
+                  </span>
+                  <span className="block shrink-0 text-right">
+                    <span className={cn("block text-sm font-semibold tabular-nums", !liability && up && "text-success")}>
                       {up ? "+" : "−"}{money(Math.abs(row.change))}
-                    </p>
-                    <p className="text-xs text-muted-foreground tabular-nums">{money(row.balance)}</p>
-                  </div>
+                    </span>
+                    <span className="block text-xs text-muted-foreground tabular-nums">{money(row.balance)}</span>
+                  </span>
+                  </button>
                 </li>
               );
             })}

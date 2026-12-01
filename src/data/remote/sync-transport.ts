@@ -8,6 +8,8 @@ import {
   type PushMutation,
   type PushResult,
   type SyncTransport,
+  FileRefusedError,
+  type FileTransport,
 } from "@/data/sync/types";
 
 function classify(error: { message?: string; code?: string; status?: number } | null): Error {
@@ -55,6 +57,57 @@ export class SupabaseSyncTransport implements SyncTransport {
     const { data, error, status } = await query.in("id", ids);
     if (error) throw classify({ ...error, status });
     return (data ?? []) as PullChange["row"][];
+  }
+}
+
+const BUCKET = "receipts";
+
+/** Receipts in the private Supabase Storage bucket; row level security keeps each person to their own folder. */
+export class SupabaseFileTransport implements FileTransport {
+  constructor(private readonly client: SupabaseClient) {}
+
+  private fail(error: { message?: string; statusCode?: string | number; status?: number } | null): never {
+    const status = Number(error?.statusCode ?? error?.status ?? 0);
+    const message = error?.message ?? "Upload failed";
+    if (status === 401 || /jwt|unauthor/i.test(message)) throw new AuthRequiredError();
+    if (status === 413 || status === 415 || /mime|size|too large|not supported/i.test(message)) throw new FileRefusedError(message);
+    throw classify({ message, status });
+  }
+
+  async upload(path: string, blob: Blob, contentType: string): Promise<void> {
+    let result;
+    try {
+      result = await this.client.storage.from(BUCKET).upload(path, blob, { contentType, upsert: false, cacheControl: "31536000" });
+    } catch (err) {
+      throw classify(err as Error);
+    }
+    if (!result.error) return;
+    const e = result.error as { message?: string; statusCode?: string; status?: number };
+    // a retry after an upload whose reply was lost: the file is already there
+    if (Number(e.statusCode ?? e.status) === 409 || /already exists|duplicate/i.test(e.message ?? "")) return;
+    this.fail(e);
+  }
+
+  async remove(paths: string[]): Promise<void> {
+    if (!paths.length) return;
+    let result;
+    try {
+      result = await this.client.storage.from(BUCKET).remove(paths);
+    } catch (err) {
+      throw classify(err as Error);
+    }
+    if (result.error) this.fail(result.error as { message?: string });
+  }
+
+  async download(path: string): Promise<Blob> {
+    let result;
+    try {
+      result = await this.client.storage.from(BUCKET).download(path);
+    } catch (err) {
+      throw classify(err as Error);
+    }
+    if (result.error || !result.data) this.fail((result.error ?? { message: "Not found" }) as { message?: string });
+    return result.data;
   }
 }
 
