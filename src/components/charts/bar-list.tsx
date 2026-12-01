@@ -20,7 +20,7 @@ export function BarList({ items, formatValue }: { items: BarListItem[]; formatVa
       {items.map((i) => (
         <li key={i.key} className="flex flex-col gap-1.5">
           <div className="flex items-baseline justify-between gap-3 text-sm">
-            <span className="truncate">{i.label}</span>
+            <span className="min-w-0 truncate">{i.label}</span>
             <span className="shrink-0 tabular-nums">
               <span className="font-medium">{formatValue(i.value)}</span>
               <span className="ml-2 inline-block w-10 text-right text-xs text-muted-foreground">{Math.round(i.share * 100)}%</span>
@@ -48,9 +48,9 @@ const STATUS = {
 } as const;
 
 /** A progress meter whose fill colour, icon and label all carry the state. */
-export function Meter({ ratio, alertAt, className }: { ratio: number; alertAt?: number; className?: string }) {
+export function Meter({ ratio, alertAt, labels, className }: { ratio: number; alertAt?: number; labels?: Partial<Record<MeterStatus, string>>; className?: string }) {
   const status = meterStatus(ratio, alertAt);
-  const s = STATUS[status];
+  const s = { ...STATUS[status], label: labels?.[status] ?? STATUS[status].label };
   const Icon = s.icon;
   return (
     <div className={cn("flex flex-col gap-2", className)}>

@@ -4,28 +4,38 @@ import { Plus } from "lucide-react";
 import { Sheet, SheetContent } from "@/components/ui/sheet";
 import { useLedger } from "@/features/ledger/use-ledger";
 import { cn } from "@/lib/utils";
-import { AccountForm } from "./account-form";
+import { AccountForm } from "@/features/accounts/account-form";
+import { AdjustForm } from "@/features/accounts/adjust-form";
 import { EntryForm } from "./entry-form";
 import { useQuickAdd } from "./store";
 
 /** The Quick Add sheet, mounted once in the app shell and opened from anywhere. */
 export function QuickAddSheet() {
   const view = useQuickAdd((s) => s.view);
+  const openCount = useQuickAdd((s) => s.openCount);
   const close = useQuickAdd((s) => s.close);
   const ledger = useLedger();
+  const editing = view?.kind === "account" && view.accountId ? ledger?.accountsById.get(view.accountId) : undefined;
+  const title = !view ? "" : view.kind === "entry" ? "Quick add" : view.kind === "adjust" ? "Correct balance" : editing ? `Edit ${editing.name}` : "Add account";
 
   return (
     <Sheet open={view != null} onOpenChange={(open) => !open && close()}>
       {view && (
         <SheetContent
-          title={view.kind === "account" ? "Add account" : "Quick add"}
-          description={view.kind === "account" ? "A bank account, cash or a credit card." : undefined}
+          title={title}
+          description={view.kind === "account" && !editing ? "A bank account, cash wallet, other account or credit card." : undefined}
           onOpenAutoFocus={(e) => {
-            // Let the amount field take focus itself (and skip the keyboard pop-up on account forms).
+            // The amount field focuses itself; account forms open without popping the keyboard.
             if (view.kind === "account") e.preventDefault();
           }}
         >
-          {!ledger ? null : view.kind === "account" ? <AccountForm ledger={ledger} /> : <EntryForm ledger={ledger} type={view.type} />}
+          {!ledger ? null : view.kind === "account" ? (
+            <AccountForm key={openCount} ledger={ledger} accountId={view.accountId} />
+          ) : view.kind === "adjust" ? (
+            <AdjustForm key={openCount} ledger={ledger} accountId={view.accountId} />
+          ) : (
+            <EntryForm key={openCount} ledger={ledger} type={view.type} preset={view.preset} />
+          )}
         </SheetContent>
       )}
     </Sheet>

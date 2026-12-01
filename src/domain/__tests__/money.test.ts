@@ -87,3 +87,12 @@ describe("formatCompact and niceTicks", () => {
     expect(niceTicks(0)).toEqual([0, 25, 50, 75, 100]);
   });
 });
+
+describe("minorToInput", () => {
+  it("round-trips with parseAmount", async () => {
+    const { minorToInput, parseAmount } = await import("../money");
+    expect(minorToInput(1_234_550)).toBe("12345.50");
+    expect(minorToInput(5)).toBe("0.05");
+    expect(parseAmount(minorToInput(98_765_432_10))).toBe(98_765_432_10);
+  });
+});

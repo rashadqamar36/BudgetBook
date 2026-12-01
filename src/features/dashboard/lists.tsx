@@ -1,29 +1,18 @@
 "use client";
 
-import { ArrowDownLeft, ArrowLeftRight, ArrowUpRight, Banknote, CalendarClock, CircleAlert, CloudUpload, CreditCard, HandCoins, Landmark, PiggyBank, Plus, Wallet, type LucideIcon } from "lucide-react";
+import { ArrowDownLeft, ArrowLeftRight, ArrowUpRight, CalendarClock, CircleAlert, CloudUpload, CreditCard, Plus } from "lucide-react";
 import Link from "next/link";
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { addDaysIso, daysBetween, formatDay, type IsoDate } from "@/domain/periods";
-import { displayBalance, type EntrySummary, type UpcomingBill } from "@/domain/reports";
-import { accountClassOf, type Account, type AccountKind, type CreditCardDetails } from "@/domain/types";
+import type { EntrySummary, UpcomingBill } from "@/domain/reports";
+import { accountClassOf, type Account, type CreditCardDetails } from "@/domain/types";
+import { AccountRow } from "@/features/accounts/account-row";
 import { useQuickAdd } from "@/features/quick-add/store";
 import { cn } from "@/lib/utils";
 
 type Fmt = (minor: number) => string;
 
-export const ACCOUNT_ICONS: Record<AccountKind, LucideIcon> = {
-  bank: Landmark,
-  savings: PiggyBank,
-  current: Landmark,
-  cash: Banknote,
-  credit_card: CreditCard,
-  loan_payable: HandCoins,
-  loan_receivable: HandCoins,
-  other_asset: Wallet,
-  other_liability: Wallet,
-  equity: Wallet,
-};
 
 function SectionCard({ title, action, children }: { title: string; action?: React.ReactNode; children: React.ReactNode }) {
   return (
@@ -57,38 +46,15 @@ export function AccountsOverview({
     <SectionCard
       title="Accounts"
       action={
-        <Button variant="ghost" size="sm" onClick={openAccount}>
+        <Button variant="ghost" size="sm" onClick={() => openAccount()}>
           <Plus /> Add
         </Button>
       }
     >
-      <ul className="-mx-2 flex flex-col">
-        {sorted.map((a) => {
-          const Icon = ACCOUNT_ICONS[a.kind];
-          const shown = displayBalance(a, balances.get(a.id) ?? 0);
-          const card = cards.get(a.id);
-          const available = card && card.credit_limit > 0 ? card.credit_limit - shown : null;
-          return (
-            <li key={a.id} className="flex items-center gap-3 rounded-xl px-2 py-2.5">
-              <span className="grid size-9 shrink-0 place-items-center rounded-xl bg-secondary text-secondary-foreground">
-                <Icon className="size-4" />
-              </span>
-              <div className="min-w-0 flex-1">
-                <p className="truncate text-sm font-medium">
-                  {a.name}
-                  {a.number_last4 && <span className="ml-1.5 text-muted-foreground">•• {a.number_last4}</span>}
-                </p>
-                <p className="truncate text-xs text-muted-foreground">
-                  {accountClassOf(a.kind) === "liability" ? "Owed" : "Balance"}
-                  {available != null && ` · ${money(available)} available`}
-                  {a.archived_at && " · Archived"}
-                  {a.currency !== currency && ` · ${a.currency}, not in totals`}
-                </p>
-              </div>
-              <span className={cn("shrink-0 text-sm font-semibold tabular-nums", shown < 0 && "text-destructive")}>{money(shown)}</span>
-            </li>
-          );
-        })}
+      <ul className="flex flex-col">
+        {sorted.map((a) => (
+          <AccountRow key={a.id} account={a} signedBalance={balances.get(a.id) ?? 0} card={cards.get(a.id)} baseCurrency={currency} money={money} />
+        ))}
       </ul>
     </SectionCard>
   );

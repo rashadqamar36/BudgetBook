@@ -16,9 +16,9 @@ async function addAccount(page: Page, opts: { type: string; name: string; balanc
   const sheet = page.getByRole("dialog", { name: "Add account" });
   await expect(sheet).toBeVisible();
   await sheet.getByLabel("Type").selectOption({ label: opts.type });
-  await sheet.getByLabel("Name").fill(opts.name);
+  await sheet.getByLabel(opts.type === "Credit card" ? "Name" : "Account title", { exact: true }).fill(opts.name);
   if (opts.balance) await sheet.getByLabel("Amount").fill(opts.balance);
-  if (opts.statementDay) await sheet.getByLabel("Statement day").fill(opts.statementDay);
+  if (opts.statementDay) await sheet.getByLabel("Billing (statement) day").fill(opts.statementDay);
   if (opts.dueDay) await sheet.getByLabel("Payment due day").fill(opts.dueDay);
   await sheet.getByRole("button", { name: "Add account" }).click();
   await expect(page.getByRole("dialog", { name: "Quick add" })).toBeVisible();
@@ -77,7 +77,7 @@ test("dashboard figures come from the ledger and survive a round trip to the ser
   await page.keyboard.press("Escape");
 
   await page.getByRole("button", { name: "Add", exact: true }).click();
-  await addAccount(page, { type: "Cash", name: "Wallet" });
+  await addAccount(page, { type: "Cash wallet", name: "Wallet" });
   await quickAdd(page, "Transfer", "5000", { From: "Meezan Current", To: "Wallet" });
   await page.keyboard.press("Escape");
 

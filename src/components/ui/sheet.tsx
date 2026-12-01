@@ -48,7 +48,7 @@ export function SheetContent({
             <X className="size-5" />
           </Dialog.Close>
         </div>
-        <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-5 pb-5">{children}</div>
+        <div className="min-h-0 flex-1 overflow-y-auto overflow-x-hidden overscroll-contain px-5 pb-5">{children}</div>
       </Dialog.Content>
     </Dialog.Portal>
   );
