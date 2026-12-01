@@ -1,6 +1,7 @@
 import type { BudgetBookDB, LocalRow, OutboxItem, SyncedEntity } from "@/data/local/db";
 import type { Posting } from "@/domain/types";
 import {
+  type ConflictResolution,
   AuthRequiredError,
   FileRefusedError,
   OfflineError,
@@ -23,6 +24,15 @@ export interface SyncSnapshot {
 
 const PUSH_BATCH = 100;
 const PULL_PAGE = 500;
+
+/**
+ * How long to wait before retrying after a failed sync: 5 s, 10 s, 20 s ... up to
+ * 5 minutes, with some jitter so many devices do not retry in step.
+ */
+export function retryDelay(failures: number, random: () => number = Math.random): number {
+  const base = Math.min(300_000, 5_000 * 2 ** Math.max(0, failures - 1));
+  return Math.round(base * (0.8 + 0.4 * random()));
+}
 
 /**
  * Moves changes between the device database and Postgres.
@@ -83,6 +93,7 @@ export class SyncEngine {
       await this.push(waiting);
       await this.removeFiles();
       await this.pull();
+      await this.refreshConflicts();
       await this.db.setMeta("last_synced_at", new Date().toISOString());
       const snap = await this.snapshot("idle");
       this.onChange(snap);
@@ -308,9 +319,42 @@ export class SyncEngine {
     });
   }
 
+  /**
+   * The server keeps conflicts until the person chooses, so every device shows the
+   * same list, and one resolved on another device disappears here too.
+   */
+  private async refreshConflicts(): Promise<void> {
+    const open = await this.transport.openConflicts();
+    await this.db.transaction("rw", this.db.conflicts, async () => {
+      await this.db.conflicts.clear();
+      await this.db.conflicts.bulkPut(
+        open.map((c) => ({
+          id: c.id,
+          entity: c.entity,
+          entity_id: c.entity_id,
+          client_data: { op: c.client_payload.op ?? "upsert", base_version: c.base_version, ...(c.client_payload.data ?? {}) },
+          server_version: c.server_version,
+          device_id: c.device_id,
+          created_at: c.created_at,
+        })),
+      );
+    });
+  }
+
   // ---------------------------------------------------------------------------
   // Sync Center actions
   // ---------------------------------------------------------------------------
+
+  /**
+   * Apply the person's choice for a conflict: keep the version showing, keep this
+   * device's version, or (for a transaction) keep both. The server applies it in one
+   * step; then a sync brings the result to this device. Needs a connection.
+   */
+  async resolveConflict(id: string, resolution: ConflictResolution): Promise<SyncSnapshot> {
+    await this.transport.resolveConflict(id, resolution, this.deviceId);
+    await this.db.conflicts.delete(id);
+    return this.sync();
+  }
 
   /** Drop a rejected change and put the last server copy back. */
   async discardRejected(seq: number): Promise<void> {

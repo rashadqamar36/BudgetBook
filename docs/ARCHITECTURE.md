@@ -132,3 +132,40 @@ Exports run on the device and work offline:
 Text that a spreadsheet would run as a formula (starting with `=`, `+`, `-`, `@`) is
 written with a leading apostrophe in both Excel and CSV. On iPhone the file opens the
 share sheet (Save to Files, Mail, WhatsApp); elsewhere it downloads.
+
+## Sync hardening (Phase 8)
+
+Every case in the conflict table above has an automated test, at both ends:
+`supabase/tests/database/sync_conflicts.test.sql` runs them against Postgres, the
+"two devices" tests in `src/data/sync/__tests__/engine.test.ts` run two device
+databases against one server, and `tests/e2e/sync-conflicts.spec.ts` does it with two
+browsers.
+
+**Conflicts live on the server.** `sync_open_conflicts()` returns every unresolved
+conflict, and each sync replaces the device's list with it, so all devices show the
+same conflicts, one resolved elsewhere disappears, and signing out never loses one.
+
+**Resolving.** The Sync Center shows the version showing and the other change side by
+side (amount, description, date, category and account) and offers:
+
+| Choice | `resolve_conflict(id, choice, device)` |
+| --- | --- |
+| Keep showing version | `kept_server`: nothing changes |
+| Use the other version / Delete it / Restore with this change | `kept_client`: the stored change is applied on top of the current version |
+| Keep both (edited transactions only) | `kept_both`: the other change is added as a new transaction with new ids, without its recurring or import link |
+
+The change goes through `sync_push`, so it is validated, balanced and audited like any
+other. Calling it again with the same choice does nothing; a different choice after
+one was made is refused. Resolving needs a connection; offline, nothing changes.
+
+**Retry.** A sync that fails on the server side (not a lost connection) is retried
+after 5 s, 10 s, 20 s and so on up to 5 minutes, with jitter. Coming back online, opening
+the app and each change still start a sync straight away.
+
+**Session ended.** When the refresh token has expired, the badge shows "Sign in
+again". That button signs out without wiping the device, so pending changes stay in
+the outbox and sync after signing in with the same account. (The plain "Sign out" in
+Settings still wipes the device, after warning about unsynced changes.)
+
+**Storage.** The app asks the browser to keep its data (`navigator.storage.persist()`),
+and the Sync Center says whether it agreed and how much is stored.

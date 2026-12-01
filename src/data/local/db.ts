@@ -68,6 +68,10 @@ export interface LocalConflict {
   entity_id: string;
   /** The version this device tried to save; the server kept its own. */
   client_data: Record<string, unknown>;
+  /** Server version when the conflict was found */
+  server_version?: number;
+  /** The device that made the change (may be another one) */
+  device_id?: string | null;
   created_at: string;
 }
 

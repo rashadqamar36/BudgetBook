@@ -27,6 +27,21 @@ export interface PullResult {
   has_more: boolean;
 }
 
+export type ConflictResolution = "kept_server" | "kept_client" | "kept_both";
+
+/** An unresolved conflict as the server keeps it (sync_conflicts). */
+export interface ServerConflict {
+  id: string;
+  entity: SyncedEntity;
+  entity_id: string;
+  base_version: number | null;
+  server_version: number;
+  /** The mutation the device sent: op, data, base_version. */
+  client_payload: { op?: "upsert" | "delete"; data?: Record<string, unknown>; base_version?: number | null };
+  device_id: string | null;
+  created_at: string;
+}
+
 /** How the engine talks to the server. Supabase in the app, an in-memory fake in tests. */
 export interface SyncTransport {
   push(deviceId: string, mutations: PushMutation[]): Promise<PushResult[]>;
@@ -34,6 +49,10 @@ export interface SyncTransport {
   ackPull(deviceId: string, cursor: number): Promise<void>;
   /** Current server copy of rows (for restoring after a conflict). Entries include postings. */
   fetchRows(entity: SyncedEntity, ids: string[]): Promise<PullChange["row"][]>;
+  /** Every unresolved conflict of this person, from any device. */
+  openConflicts(): Promise<ServerConflict[]>;
+  /** Apply the person's choice on the server (atomically, idempotent for the same choice). */
+  resolveConflict(id: string, resolution: ConflictResolution, deviceId: string): Promise<void>;
 }
 
 /** Receipt files in private storage. Paths always start with the user's id. */

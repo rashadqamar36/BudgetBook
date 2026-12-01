@@ -2,8 +2,8 @@ import "fake-indexeddb/auto";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { BudgetBookDB, type SyncedEntity } from "@/data/local/db";
 import { writeLocal } from "@/data/local/mutations";
-import { SyncEngine } from "../engine";
-import { FileRefusedError, OfflineError, type FileTransport, type PullChange, type PushMutation, type PushResult, type SyncTransport } from "../types";
+import { retryDelay, SyncEngine } from "../engine";
+import { FileRefusedError, OfflineError, type ConflictResolution, type FileTransport, type PullChange, type PushMutation, type PushResult, type ServerConflict, type SyncTransport } from "../types";
 
 /** A tiny in-memory stand-in for sync_push / sync_pull with the same rules. */
 class FakeServer implements SyncTransport {
@@ -13,6 +13,7 @@ class FakeServer implements SyncTransport {
   seq = 0;
   offline = false;
   conflictCount = 0;
+  conflicts = new Map<string, ServerConflict & { resolution?: ConflictResolution }>();
 
   async push(_device: string, mutations: PushMutation[]): Promise<PushResult[]> {
     if (this.offline) throw new OfflineError();
@@ -35,14 +36,13 @@ class FakeServer implements SyncTransport {
     }
     if (cur && cur.version !== m.base_version) {
       const financial = ["type", "occurred_on", "status", "postings"];
-      if (m.entity === "journal_entries" && (m.op === "delete" || m.changed.some((c) => financial.includes(c)))) {
-        this.conflictCount++;
-        return { ...base, status: "conflict", conflict_id: `c-${this.conflictCount}`, server_version: cur.version };
+      if (m.entity === "journal_entries" && (m.op === "delete" || cur.deleted_at || m.changed.some((c) => financial.includes(c)))) {
+        return this.conflict(m, cur.version);
       }
     }
     const next = {
       ...(cur ?? {}),
-      ...(m.op === "delete" ? { deleted_at: "2026-11-28T00:00:00Z" } : m.data),
+      ...(m.op === "delete" ? { deleted_at: "2026-11-28T00:00:00Z" } : { ...m.data, deleted_at: null }),
       id: m.id,
       version: cur ? cur.version + 1 : 1,
       change_seq: ++this.seq,
@@ -50,6 +50,41 @@ class FakeServer implements SyncTransport {
     this.rows.set(m.id, next);
     this.entityOf.set(m.id, m.entity);
     return { ...base, status: "applied", version: next.version, change_seq: next.change_seq };
+  }
+
+  private conflict(m: PushMutation, serverVersion: number): PushResult {
+    const id = `c-${++this.conflictCount}`;
+    this.conflicts.set(id, {
+      id, entity: m.entity, entity_id: m.id, base_version: m.base_version, server_version: serverVersion,
+      client_payload: { op: m.op, data: m.data, base_version: m.base_version }, device_id: null, created_at: "2026-11-28T00:00:00Z",
+    });
+    return { mutation_id: m.mutation_id, id: m.id, entity: m.entity, status: "conflict", conflict_id: id, server_version: serverVersion };
+  }
+
+  async openConflicts() {
+    if (this.offline) throw new OfflineError();
+    return [...this.conflicts.values()].filter((c) => !c.resolution);
+  }
+
+  /** Same rules as resolve_conflict in Postgres. */
+  async resolveConflict(id: string, resolution: ConflictResolution) {
+    if (this.offline) throw new OfflineError();
+    const c = this.conflicts.get(id)!;
+    if (c.resolution) {
+      if (c.resolution === resolution) return;
+      throw new Error("already resolved");
+    }
+    const cur = this.rows.get(c.entity_id)!;
+    const op = c.client_payload.op ?? "upsert";
+    if (resolution === "kept_client") {
+      this.apply({ mutation_id: `${id}-m`, entity: c.entity, op, id: c.entity_id, base_version: cur.version, data: c.client_payload.data ?? {}, changed: [] });
+    } else if (resolution === "kept_both") {
+      if (op !== "upsert") throw new Error("only an edited transaction can be kept twice");
+      const { id: _id, version: _v, change_seq: _s, ...fields } = cur;
+      void _id; void _v; void _s;
+      this.apply({ mutation_id: `${id}-m`, entity: c.entity, op: "upsert", id: `${c.entity_id}-copy`, base_version: null, data: { ...fields, ...c.client_payload.data, deleted_at: null }, changed: [] });
+    }
+    c.resolution = resolution;
   }
 
   /** Simulate another device changing a row directly on the server. */
@@ -322,5 +357,170 @@ describe("SyncEngine receipts", () => {
     expect(await blob.text()).toBe("xyz");
     storage.files.clear();
     expect(await (await engine.receiptFile({ id: ATT, entry_id: ENTRY, storage_path: PATH, mime_type: "image/jpeg", size_bytes: 3 })).text()).toBe("xyz");
+  });
+});
+
+// ---------------------------------------------------------------------------
+// Two devices, one server: every conflict case in the architecture
+// ---------------------------------------------------------------------------
+describe("two devices", () => {
+  let dbB: BudgetBookDB;
+  let B: SyncEngine;
+  const A = () => engine;
+  const postings = (amount: number) => [
+    { id: `p-${amount}-1`, account_id: ACC, amount: -amount, currency: "PKR" },
+    { id: `p-${amount}-2`, category_id: "food", amount, currency: "PKR" },
+  ];
+  const amountOn = async (d: BudgetBookDB, id = ENTRY) => (await d.postings.where("entry_id").equals(id).toArray()).find((p) => p.category_id)?.amount;
+  const entry = (amount: number, extra: Record<string, unknown> = {}) => ({ type: "expense", occurred_on: "2026-11-01", description: "Lunch", postings: postings(amount), ...extra });
+
+  beforeEach(async () => {
+    dbB = new BudgetBookDB(`test-b-${n}`);
+    await dbB.open();
+    B = new SyncEngine(dbB, server, "device-2");
+  });
+  afterEach(async () => {
+    dbB.close();
+    await dbB.delete();
+  });
+
+  /** An entry both devices have synced, at version 1. */
+  async function shared() {
+    await writeLocal(db, { entity: "journal_entries", op: "upsert", id: ENTRY, data: entry(500) });
+    await A().sync();
+    await B.sync();
+    expect(await amountOn(dbB)).toBe(500);
+  }
+
+  it("new entries made offline on both devices are all kept", async () => {
+    server.offline = true;
+    await writeLocal(db, { entity: "journal_entries", op: "upsert", id: "e-a", data: entry(100) });
+    await writeLocal(dbB, { entity: "journal_entries", op: "upsert", id: "e-b", data: entry(200) });
+    expect((await A().sync()).state).toBe("offline");
+    server.offline = false;
+    await A().sync();
+    await B.sync();
+    await A().sync();
+    for (const d of [db, dbB]) expect((await d.journal_entries.toArray()).map((e) => e.id).sort()).toEqual(["e-a", "e-b"]);
+  });
+
+  it("non-financial edits on both devices are merged, with no conflict", async () => {
+    await shared();
+    await writeLocal(db, { entity: "journal_entries", op: "upsert", id: ENTRY, data: { description: "Team lunch" } });
+    await writeLocal(dbB, { entity: "journal_entries", op: "upsert", id: ENTRY, data: { notes: "Office canteen" } });
+    await A().sync();
+    expect((await B.sync()).conflicts).toBe(0);
+    await A().sync();
+    for (const d of [db, dbB]) expect(await d.journal_entries.get(ENTRY)).toMatchObject({ description: "Team lunch", notes: "Office canteen", _pending: 0 });
+  });
+
+  it("account settings edited on both devices are merged", async () => {
+    await writeLocal(db, { entity: "accounts", op: "upsert", id: ACC, data: { kind: "bank", name: "Meezan" } });
+    await A().sync();
+    await B.sync();
+    await writeLocal(db, { entity: "accounts", op: "upsert", id: ACC, data: { name: "Meezan Salary" } });
+    await writeLocal(dbB, { entity: "accounts", op: "upsert", id: ACC, data: { color: "#16a34a" } });
+    await A().sync();
+    await B.sync();
+    await A().sync();
+    for (const d of [db, dbB]) expect(await d.accounts.get(ACC)).toMatchObject({ name: "Meezan Salary", color: "#16a34a" });
+  });
+
+  describe("an amount changed on both devices", () => {
+    beforeEach(async () => {
+      await shared();
+      await writeLocal(db, { entity: "journal_entries", op: "upsert", id: ENTRY, data: { postings: postings(700) } });
+      await writeLocal(dbB, { entity: "journal_entries", op: "upsert", id: ENTRY, data: { postings: postings(900) } });
+      await A().sync();
+      const snap = await B.sync();
+      expect(snap).toMatchObject({ state: "needs_attention", conflicts: 1 });
+    });
+
+    it("is never resolved on its own, and shows on every device", async () => {
+      expect(await amountOn(dbB)).toBe(700); // the server's version shows
+      expect((await A().sync()).conflicts).toBe(1);
+      const c = (await db.conflicts.toArray())[0];
+      expect(c.client_data).toMatchObject({ op: "upsert" });
+      expect((c.client_data.postings as { amount: number }[])[1].amount).toBe(900);
+    });
+
+    it("keep this device's version", async () => {
+      const [c] = await dbB.conflicts.toArray();
+      expect((await B.resolveConflict(c.id, "kept_client")).conflicts).toBe(0);
+      expect(await amountOn(dbB)).toBe(900);
+      expect(await A().sync()).toMatchObject({ conflicts: 0 });
+      expect(await amountOn(db)).toBe(900);
+    });
+
+    it("keep the version showing", async () => {
+      const [c] = await dbB.conflicts.toArray();
+      await B.resolveConflict(c.id, "kept_server");
+      await A().sync();
+      for (const d of [db, dbB]) {
+        expect(await amountOn(d)).toBe(700);
+        expect(await d.conflicts.count()).toBe(0);
+      }
+    });
+
+    it("keep both as two transactions", async () => {
+      const [c] = await dbB.conflicts.toArray();
+      await B.resolveConflict(c.id, "kept_both");
+      await A().sync();
+      for (const d of [db, dbB]) {
+        expect(await amountOn(d)).toBe(700);
+        expect(await amountOn(d, `${ENTRY}-copy`)).toBe(900);
+      }
+    });
+
+    it("resolved on one device, it disappears from the other", async () => {
+      expect((await A().sync()).conflicts).toBe(1);
+      const [c] = await dbB.conflicts.toArray();
+      await B.resolveConflict(c.id, "kept_server");
+      expect((await A().sync()).conflicts).toBe(0);
+    });
+
+    it("needs a connection to resolve, and nothing is lost offline", async () => {
+      const [c] = await dbB.conflicts.toArray();
+      server.offline = true;
+      await expect(B.resolveConflict(c.id, "kept_client")).rejects.toBeInstanceOf(OfflineError);
+      expect(await dbB.conflicts.count()).toBe(1);
+    });
+  });
+
+  it("edited on one device and deleted on the other: the person chooses", async () => {
+    await shared();
+    await writeLocal(db, { entity: "journal_entries", op: "upsert", id: ENTRY, data: { postings: postings(700) } });
+    await writeLocal(dbB, { entity: "journal_entries", op: "delete", id: ENTRY });
+    await A().sync();
+    expect((await B.sync()).conflicts).toBe(1);
+    expect((await dbB.journal_entries.get(ENTRY))?.deleted_at).toBeNull(); // still live
+    const [c] = await dbB.conflicts.toArray();
+    await B.resolveConflict(c.id, "kept_client");
+    await A().sync();
+    for (const d of [db, dbB]) expect((await d.journal_entries.get(ENTRY))?.deleted_at).toBeTruthy();
+  });
+
+  it("an amount changed on a transaction deleted elsewhere can be restored", async () => {
+    await shared();
+    await writeLocal(db, { entity: "journal_entries", op: "delete", id: ENTRY });
+    await writeLocal(dbB, { entity: "journal_entries", op: "upsert", id: ENTRY, data: { postings: postings(900) } });
+    await A().sync();
+    expect((await B.sync()).conflicts).toBe(1);
+    const [c] = await dbB.conflicts.toArray();
+    await B.resolveConflict(c.id, "kept_client");
+    await A().sync();
+    for (const d of [db, dbB]) {
+      expect((await d.journal_entries.get(ENTRY))?.deleted_at).toBeNull();
+      expect(await amountOn(d)).toBe(900);
+    }
+  });
+});
+
+describe("retry after a failed sync", () => {
+  it("backs off from 5 seconds to at most 5 minutes", () => {
+    const mid = () => 0.5;
+    expect([1, 2, 3, 4, 7, 20].map((f) => retryDelay(f, mid))).toEqual([5_000, 10_000, 20_000, 40_000, 300_000, 300_000]);
+    expect(retryDelay(1, () => 0)).toBe(4_000);
+    expect(retryDelay(1, () => 1)).toBe(6_000);
   });
 });
