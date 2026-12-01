@@ -33,7 +33,7 @@ Write down the iPhone model and iOS version at the top of your notes. iOS 16.4 o
 - [ ] Turn on **Unlock with Face ID or Touch ID**. iOS asks for Face ID once. Close and reopen the app, tap the Face ID button: it unlocks.
 - [ ] With **Lock: After 1 minute**, switch to another app for over a minute, then come back. It is locked.
 - [ ] With **Lock: Every time I leave the app**, the app switcher (swipe up and hold) shows the lock screen, not your figures. (With a longer time, iOS may still show the last screen there until the app locks.)
-- [ ] Enter a wrong PIN 5 times. You are asked for your account password, and your unsynced changes are still there after you sign in.
+- [ ] Enter a wrong PIN 5 times. You are asked to sign in again with your username and account PIN, and your unsynced changes are still there after you sign in.
 
 ## Notifications (if you set up reminders)
 

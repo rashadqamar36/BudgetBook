@@ -7,7 +7,8 @@ import { supabase } from "@/data/remote/supabase";
 import { AuthForm } from "@/features/auth/auth-form";
 import { useAuth } from "@/features/auth/auth-provider";
 import { NotConfigured } from "@/features/auth/not-configured";
-import { emailSchema, firstError, friendlyAuthError, passwordSchema } from "@/features/auth/validation";
+import { PinInput } from "@/features/auth/pin-input";
+import { firstError, friendlyAuthError, pinSchema, usernameSchema, usernameToEmail } from "@/features/auth/validation";
 
 export default function SignUpPage() {
   const { configured } = useAuth();
@@ -16,22 +17,23 @@ export default function SignUpPage() {
   return (
     <AuthForm
       title="Create your account"
-      subtitle="Your data is private to you and protected on the server by row-level security."
+      subtitle="Pick a username and a 6-digit PIN. No email needed. Your data is private to you."
       submitLabel="Create account"
       onSubmit={async (form) => {
-        const email = emailSchema.safeParse(form.get("email"));
-        if (!email.success) throw new Error(firstError(email)!);
-        const password = passwordSchema.safeParse(form.get("password"));
-        if (!password.success) throw new Error(firstError(password)!);
-        if (form.get("password") !== form.get("confirm")) throw new Error("Passwords do not match.");
+        const username = usernameSchema.safeParse(form.get("username"));
+        if (!username.success) throw new Error(firstError(username)!);
+        const pin = pinSchema.safeParse(form.get("pin"));
+        if (!pin.success) throw new Error(firstError(pin)!);
+        if (form.get("pin") !== form.get("confirm")) throw new Error("The PINs do not match.");
 
         const { data, error } = await supabase().auth.signUp({
-          email: email.data,
-          password: password.data,
-          options: { emailRedirectTo: `${window.location.origin}/auth/callback/` },
+          email: usernameToEmail(username.data),
+          password: pin.data,
+          options: { data: { username: username.data } },
         });
         if (error) throw new Error(friendlyAuthError(error.message));
-        if (!data.session) return "Check your email and tap the link to confirm your account.";
+        // No session means Supabase still wants an email confirmation, which can never arrive.
+        if (!data.session) throw new Error(friendlyAuthError("email not confirmed"));
         window.location.replace("/dashboard/");
       }}
       footer={
@@ -41,17 +43,18 @@ export default function SignUpPage() {
       }
     >
       <div className="grid gap-2">
-        <Label htmlFor="email">Email</Label>
-        <Input id="email" name="email" type="email" autoComplete="email" inputMode="email" required />
+        <Label htmlFor="username">Username</Label>
+        <Input id="username" name="username" autoComplete="username" autoCapitalize="none" autoCorrect="off" spellCheck={false} required aria-describedby="user-hint" />
+        <p id="user-hint" className="text-xs text-muted-foreground">3 to 40 letters or numbers. You can also use - and _.</p>
       </div>
       <div className="grid gap-2">
-        <Label htmlFor="password">Password</Label>
-        <Input id="password" name="password" type="password" autoComplete="new-password" required aria-describedby="pw-hint" />
-        <p id="pw-hint" className="text-xs text-muted-foreground">At least 10 characters with an uppercase letter, a lowercase letter and a number.</p>
+        <Label htmlFor="pin">PIN</Label>
+        <PinInput id="pin" name="pin" autoComplete="new-password" aria-describedby="pin-hint" />
+        <p id="pin-hint" className="text-xs text-muted-foreground">6 digits. Avoid easy ones like 123456 or 111111. There is no email reset, so keep it somewhere safe.</p>
       </div>
       <div className="grid gap-2">
-        <Label htmlFor="confirm">Confirm password</Label>
-        <Input id="confirm" name="confirm" type="password" autoComplete="new-password" required />
+        <Label htmlFor="confirm">Confirm PIN</Label>
+        <PinInput id="confirm" name="confirm" autoComplete="new-password" />
       </div>
     </AuthForm>
   );

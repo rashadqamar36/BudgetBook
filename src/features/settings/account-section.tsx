@@ -1,6 +1,7 @@
 "use client";
 
-import { LogOut } from "lucide-react";
+import { KeyRound, LogOut } from "lucide-react";
+import Link from "next/link";
 import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Card, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -31,7 +32,7 @@ export function AccountSection() {
   return (
     <Card>
       <CardHeader>
-        <CardTitle>Sign out</CardTitle>
+        <CardTitle>Account</CardTitle>
         <CardDescription>Signing out removes your data from this device. It stays safe in your cloud account.</CardDescription>
       </CardHeader>
       {confirming && unsynced > 0 && (
@@ -40,6 +41,9 @@ export function AccountSection() {
           {unsynced === 1 ? "it" : "them"}. Connect to the internet and wait for &ldquo;Synced&rdquo;, or sign out anyway.
         </p>
       )}
+      <Button variant="outline" asChild>
+        <Link href="/update-password/"><KeyRound /> Change PIN</Link>
+      </Button>
       <Button variant={confirming ? "destructive" : "outline"} onClick={() => void signOut()}>
         <LogOut /> {confirming ? "Sign out anyway" : "Sign out"}
       </Button>

@@ -16,8 +16,9 @@ Follow **Deploy > Supabase** in the [README](../README.md#supabase-production) f
 Then, in the Supabase dashboard of each project:
 
 - [ ] **Authentication > URL Configuration:** set the Site URL to the app's address. Add `https://<address>/auth/callback/` to the redirect URLs. For staging, also add `https://*-<your-vercel-team>.vercel.app/auth/callback/` so preview URLs work.
-- [ ] **Authentication > Providers > Email:** turn **Confirm email** on. The local setup has it off only so the automated tests can sign up.
-- [ ] **Authentication > Password:** minimum 10 characters, lower case, upper case and digits. Turn on **leaked password protection** (this needs the Pro plan; skip it on the free plan).
+- [ ] **Authentication > Sign In / Providers > Email:** turn **Confirm email** off. BudgetBook signs in with a username and a 6-digit PIN, and the username's internal address can never receive mail.
+- [ ] Same section: **Minimum password length** 6, **Password requirements** "No required characters", and **leaked password protection** off (it would reject almost every 6-digit PIN).
+- [ ] **Authentication > Rate Limits:** keep "sign-ups and sign-ins" at 30 per 5 minutes per IP or lower. This is what slows down anyone guessing PINs.
 - [ ] **Storage:** check that the `receipts` bucket exists and is **private**. The migrations create it.
 - [ ] **Advisors > Security Advisor:** run it and confirm there are no errors. Warnings about the `pg_net` or `pg_cron` extensions living in `public` can be ignored if you did not turn reminders on.
 - [ ] **Production only:** choose the plan. The paid plan adds daily backups and stops the project from pausing after a week without use. Your in-app backups (step 6) are the extra copy either way.
@@ -40,7 +41,7 @@ To use your own domain, add it in **Vercel > Project > Settings > Domains**, the
 
 - [ ] Open the address. You get the sign-in page over HTTPS with no browser warnings.
 - [ ] Paste the address into <https://securityheaders.com>. It should score A or A+.
-- [ ] Create an account. The confirmation email arrives, the link signs you in, and you land on the dashboard.
+- [ ] Create an account with a username and PIN. You land on the dashboard straight away, with no email.
 - [ ] Add a bank account with an opening balance, one expense, one transfer and one card payment. The dashboard figures match what you entered, and the transfer and card payment do not show up as income or spending.
 - [ ] Open the same account in a second browser. The same transactions are there after a few seconds.
 
@@ -54,7 +55,7 @@ Do this once on production before you rely on the app, and again every few month
 
 1. In your real account: **Settings > Backup and restore > Download backup**. Save the file somewhere safe, such as iCloud Drive or a USB stick.
 2. Note the figures in **Reports > Balances**: net worth, and each account's balance.
-3. Sign out. Create a new account with a different email.
+3. Sign out. Create a new account with a different username.
 4. **Settings > Backup and restore > Restore a backup**, and choose the file. It shows how many accounts and transactions it will add. Tap **Restore**.
 5. **Reports > Balances** in the new account must match the figures from step 2 exactly. If one figure differs, stop and tell me, and do not delete anything.
 6. When the figures match, remove the test account in **Supabase > Authentication > Users** (open the user, then **Delete user**). Its data goes with it.

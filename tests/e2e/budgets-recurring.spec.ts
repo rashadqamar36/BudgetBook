@@ -5,18 +5,18 @@ import { expect, test, type Page } from "@playwright/test";
  * (automatically or from a reminder), and reminder settings.
  */
 
-const PASSWORD = "Sup3rSecretPass";
+const PIN = "480913";
 const visible = (page: Page, name: string) => page.getByRole("link", { name }).filter({ visible: true }).first();
 const synced = (page: Page) => expect(page.getByRole("link", { name: "Sync status" }).filter({ visible: true }).first()).toContainText("Synced", { timeout: 20_000 });
 /** Today on the person's clock (the app's default time zone). */
 const today = () => new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Karachi" }).format(new Date());
 
 test("budgets, recurring transactions and reminders", async ({ page, browser, browserName }) => {
-  const email = `e2e-budget-${Date.now()}-${browserName}@example.com`;
+  const username = `e2e-budget-${Date.now()}-${browserName}`;
   await page.goto("/sign-up/");
-  await page.getByLabel("Email").fill(email);
-  await page.getByLabel("Password", { exact: true }).fill(PASSWORD);
-  await page.getByLabel("Confirm password").fill(PASSWORD);
+  await page.getByLabel("Username").fill(username);
+  await page.getByLabel("PIN", { exact: true }).fill(PIN);
+  await page.getByLabel("Confirm PIN").fill(PIN);
   await page.getByRole("button", { name: "Create account" }).click();
   await expect(page).toHaveURL(/\/dashboard\/$/);
   await synced(page);
@@ -110,8 +110,8 @@ test("budgets, recurring transactions and reminders", async ({ page, browser, br
   try {
     const page2 = await other.newPage();
     await page2.goto("/sign-in/");
-    await page2.getByLabel("Email").fill(email);
-    await page2.getByLabel("Password").fill(PASSWORD);
+    await page2.getByLabel("Username").fill(username);
+    await page2.getByLabel("PIN", { exact: true }).fill(PIN);
     await page2.getByRole("button", { name: "Sign in" }).click();
     await synced(page2);
     await visible(page2, "Activity").click();

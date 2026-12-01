@@ -8,7 +8,7 @@ import { strFromU8, unzipSync } from "fflate";
  * CSV exports with the same numbers.
  */
 
-const PASSWORD = "Sup3rSecretPass";
+const PIN = "480913";
 const visible = (page: Page, name: string) => page.getByRole("link", { name }).filter({ visible: true }).first();
 const figure = (page: Page, label: string) => page.locator(`[data-testid="report-figure"][data-label="${label}"]`);
 
@@ -25,11 +25,11 @@ async function download(page: Page, label: string): Promise<{ download: Download
 }
 
 test("reports and exports match the ledger", async ({ page, browserName }) => {
-  const email = `e2e-reports-${Date.now()}-${browserName}@example.com`;
+  const username = `e2e-reports-${Date.now()}-${browserName}`;
   await page.goto("/sign-up/");
-  await page.getByLabel("Email").fill(email);
-  await page.getByLabel("Password", { exact: true }).fill(PASSWORD);
-  await page.getByLabel("Confirm password").fill(PASSWORD);
+  await page.getByLabel("Username").fill(username);
+  await page.getByLabel("PIN", { exact: true }).fill(PIN);
+  await page.getByLabel("Confirm PIN").fill(PIN);
   await page.getByRole("button", { name: "Create account" }).click();
   await expect(page).toHaveURL(/\/dashboard\/$/);
   await expect(page.getByRole("link", { name: "Sync status" }).filter({ visible: true }).first()).toContainText("Synced", { timeout: 20_000 });

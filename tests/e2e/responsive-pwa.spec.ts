@@ -7,7 +7,7 @@ import { expect, test, type Page } from "@playwright/test";
  * installed from Safari and open offline.
  */
 
-const PASSWORD = "Sup3rSecretPass";
+const PIN = "480913";
 const visible = (page: Page, name: string) => page.getByRole("link", { name }).filter({ visible: true }).first();
 
 const SIZES = [
@@ -56,9 +56,9 @@ function overflow(page: Page) {
 test("every screen fits phones, tablets and desktop", async ({ page, browserName }) => {
   test.setTimeout(180_000);
   await page.goto("/sign-up/");
-  await page.getByLabel("Email").fill(`e2e-fit-${Date.now()}-${browserName}@example.com`);
-  await page.getByLabel("Password", { exact: true }).fill(PASSWORD);
-  await page.getByLabel("Confirm password").fill(PASSWORD);
+  await page.getByLabel("Username").fill(`e2e-fit-${Date.now()}-${browserName}`);
+  await page.getByLabel("PIN", { exact: true }).fill(PIN);
+  await page.getByLabel("Confirm PIN").fill(PIN);
   await page.getByRole("button", { name: "Create account" }).click();
   await expect(page).toHaveURL(/\/dashboard\/$/);
 

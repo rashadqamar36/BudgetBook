@@ -18,6 +18,7 @@ import {
   visibleAccounts,
 } from "@/domain/reports";
 import { useAuth } from "@/features/auth/auth-provider";
+import { displayLogin } from "@/features/auth/validation";
 import { CategoryBreakdownCard, IncomeVsSpendingChart, SpendingPaceChart } from "@/features/dashboard/charts";
 import { AccountsOverview, RecentActivity, UpcomingBills } from "@/features/dashboard/lists";
 import { PeriodFilter, usePeriod } from "@/features/dashboard/period-filter";
@@ -41,7 +42,7 @@ export default function DashboardPage() {
   const { currency, today, money, axis } = useMoney();
   const period = usePeriod(today);
   const openAccount = useQuickAdd((s) => s.openAccount);
-  const name = profile?.display_name || user?.email?.split("@")[0];
+  const name = profile?.display_name || displayLogin(user?.email).split("@")[0];
 
   const report = useMemo(() => {
     if (!ledger) return null;

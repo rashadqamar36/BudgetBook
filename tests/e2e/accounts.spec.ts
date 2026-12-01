@@ -6,7 +6,7 @@ import { expect, test, type Page } from "@playwright/test";
  * server rebuilds the same numbers after signing out and back in.
  */
 
-const PASSWORD = "Sup3rSecretPass";
+const PIN = "480913";
 
 const visible = (page: Page, name: string) => page.getByRole("link", { name }).filter({ visible: true }).first();
 
@@ -17,11 +17,11 @@ async function save(page: Page, dialog: string, button: string) {
 }
 
 test("accounts and credit cards stay in step with the ledger", async ({ page, browserName }) => {
-  const email = `e2e-acct-${Date.now()}-${browserName}@example.com`;
+  const username = `e2e-acct-${Date.now()}-${browserName}`;
   await page.goto("/sign-up/");
-  await page.getByLabel("Email").fill(email);
-  await page.getByLabel("Password", { exact: true }).fill(PASSWORD);
-  await page.getByLabel("Confirm password").fill(PASSWORD);
+  await page.getByLabel("Username").fill(username);
+  await page.getByLabel("PIN", { exact: true }).fill(PIN);
+  await page.getByLabel("Confirm PIN").fill(PIN);
   await page.getByRole("button", { name: "Create account" }).click();
   await expect(page).toHaveURL(/\/dashboard\/$/);
   await expect(page.getByRole("link", { name: "Sync status" }).filter({ visible: true }).first()).toContainText("Synced", { timeout: 20_000 });
@@ -116,8 +116,8 @@ test("accounts and credit cards stay in step with the ledger", async ({ page, br
   await page.getByRole("button", { name: "Sign out" }).click();
   await reloaded;
   await expect(page).toHaveURL(/\/sign-in\/$/);
-  await page.getByLabel("Email").fill(email);
-  await page.getByLabel("Password").fill(PASSWORD);
+  await page.getByLabel("Username").fill(username);
+  await page.getByLabel("PIN", { exact: true }).fill(PIN);
   await page.getByRole("button", { name: "Sign in" }).click();
   await expect(page).toHaveURL(/\/dashboard\/$/);
   await expect(page.getByTestId("net-worth")).toHaveText("Rs. 47,500.00");

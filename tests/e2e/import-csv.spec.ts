@@ -7,7 +7,7 @@ import { expect, test, type Page } from "@playwright/test";
  * undoing an import. Figures are checked in the reports.
  */
 
-const PASSWORD = "Sup3rSecretPass";
+const PIN = "480913";
 const visible = (page: Page, name: string) => page.getByRole("link", { name }).filter({ visible: true }).first();
 const synced = (page: Page) => expect(page.getByRole("link", { name: "Sync status" }).filter({ visible: true }).first()).toContainText("Synced", { timeout: 30_000 });
 const figure = (page: Page, label: string) => page.locator(`[data-testid="report-figure"][data-label="${label}"]`);
@@ -39,9 +39,9 @@ async function openImport(page: Page, account: string, name: string, csv: string
 test("import bank and card statements without duplicates or double counting", async ({ page, browserName }) => {
   test.setTimeout(120_000);
   await page.goto("/sign-up/");
-  await page.getByLabel("Email").fill(`e2e-import-${Date.now()}-${browserName}@example.com`);
-  await page.getByLabel("Password", { exact: true }).fill(PASSWORD);
-  await page.getByLabel("Confirm password").fill(PASSWORD);
+  await page.getByLabel("Username").fill(`e2e-import-${Date.now()}-${browserName}`);
+  await page.getByLabel("PIN", { exact: true }).fill(PIN);
+  await page.getByLabel("Confirm PIN").fill(PIN);
   await page.getByRole("button", { name: "Create account" }).click();
   await expect(page).toHaveURL(/\/dashboard\/$/);
 

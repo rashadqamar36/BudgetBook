@@ -6,7 +6,7 @@ import { expect, test, type Page } from "@playwright/test";
  * count as income or spending; receipts upload privately and open on another device.
  */
 
-const PASSWORD = "Sup3rSecretPass";
+const PIN = "480913";
 // a 1x1 PNG
 const PNG = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=", "base64");
 
@@ -38,11 +38,11 @@ async function balanceOf(page: Page, name: string) {
 }
 
 test("income, spending and transfers: history, search, edit, duplicate, delete and receipts", async ({ page, browser, browserName }) => {
-  const email = `e2e-tx-${Date.now()}-${browserName}@example.com`;
+  const username = `e2e-tx-${Date.now()}-${browserName}`;
   await page.goto("/sign-up/");
-  await page.getByLabel("Email").fill(email);
-  await page.getByLabel("Password", { exact: true }).fill(PASSWORD);
-  await page.getByLabel("Confirm password").fill(PASSWORD);
+  await page.getByLabel("Username").fill(username);
+  await page.getByLabel("PIN", { exact: true }).fill(PIN);
+  await page.getByLabel("Confirm PIN").fill(PIN);
   await page.getByRole("button", { name: "Create account" }).click();
   await expect(page).toHaveURL(/\/dashboard\/$/);
   await synced(page);
@@ -174,8 +174,8 @@ test("income, spending and transfers: history, search, edit, duplicate, delete a
   const other = await browser.newContext({ ...test.info().project.use });
   const second = await other.newPage();
   await second.goto("/sign-in/");
-  await second.getByLabel("Email").fill(email);
-  await second.getByLabel("Password").fill(PASSWORD);
+  await second.getByLabel("Username").fill(username);
+  await second.getByLabel("PIN", { exact: true }).fill(PIN);
   await second.getByRole("button", { name: "Sign in" }).click();
   await expect(second).toHaveURL(/\/dashboard\/$/);
   await expect(second.getByTestId("net-worth")).toHaveText("Rs. 303,500.00");

@@ -9,6 +9,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { formatMoney, type Grouping } from "@/domain/money";
 import { useAuth } from "@/features/auth/auth-provider";
+import { displayLogin } from "@/features/auth/validation";
 import { useProfile } from "@/features/profile/use-profile";
 import { useSync } from "@/features/sync/sync-provider";
 import { cn } from "@/lib/utils";
@@ -34,7 +35,7 @@ export function ProfileSection() {
     <Card>
       <CardHeader>
         <CardTitle>Profile</CardTitle>
-        <CardDescription>{user?.email}</CardDescription>
+        <CardDescription>{displayLogin(user?.email)}</CardDescription>
       </CardHeader>
 
       <NameForm
