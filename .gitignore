@@ -52,3 +52,4 @@ supabase/.branches/
 
 # local https certificates (next dev --experimental-https)
 /certificates/
+scratch/
