@@ -6,7 +6,7 @@ import { expect, test, type Page } from "@playwright/test";
  * Center, chooses, and both devices end up with the chosen amount.
  */
 
-const PASSWORD = "Sup3rSecretPass";
+const PIN = "480913";
 const visible = (page: Page, name: string) => page.getByRole("link", { name }).filter({ visible: true }).first();
 const badge = (page: Page) => page.getByRole("link", { name: "Sync status" }).filter({ visible: true }).first();
 const synced = (page: Page) => expect(badge(page)).toContainText("Synced", { timeout: 20_000 });
@@ -27,11 +27,11 @@ async function amountShown(page: Page, expected: string) {
 }
 
 test("an amount changed on two devices waits for the person to choose", async ({ page, context, browser, browserName }) => {
-  const email = `e2e-conflict-${Date.now()}-${browserName}@example.com`;
+  const username = `e2e-conflict-${Date.now()}-${browserName}`;
   await page.goto("/sign-up/");
-  await page.getByLabel("Email").fill(email);
-  await page.getByLabel("Password", { exact: true }).fill(PASSWORD);
-  await page.getByLabel("Confirm password").fill(PASSWORD);
+  await page.getByLabel("Username").fill(username);
+  await page.getByLabel("PIN", { exact: true }).fill(PIN);
+  await page.getByLabel("Confirm PIN").fill(PIN);
   await page.getByRole("button", { name: "Create account" }).click();
   await expect(page).toHaveURL(/\/dashboard\/$/);
   await synced(page);
@@ -56,8 +56,8 @@ test("an amount changed on two devices waits for the person to choose", async ({
     // Device 2 signs in and has the lunch
     const page2 = await other.newPage();
     await page2.goto("/sign-in/");
-    await page2.getByLabel("Email").fill(email);
-    await page2.getByLabel("Password").fill(PASSWORD);
+    await page2.getByLabel("Username").fill(username);
+    await page2.getByLabel("PIN", { exact: true }).fill(PIN);
     await page2.getByRole("button", { name: "Sign in" }).click();
     await synced(page2);
     await amountShown(page2, "Rs. 1,000.00");

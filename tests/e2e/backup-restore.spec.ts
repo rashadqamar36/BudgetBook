@@ -6,16 +6,16 @@ import { expect, test, type Browser, type Page } from "@playwright/test";
  * (so the server has every restored row).
  */
 
-const PASSWORD = "Sup3rSecretPass";
+const PIN = "480913";
 const visible = (page: Page, name: string) => page.getByRole("link", { name }).filter({ visible: true }).first();
 const synced = (page: Page) => expect(page.getByRole("link", { name: "Sync status" }).filter({ visible: true }).first()).toContainText("Synced", { timeout: 30_000 });
 const figure = (page: Page, label: string) => page.locator(`[data-testid="report-figure"][data-label="${label}"]`);
 
-async function signUp(page: Page, email: string) {
+async function signUp(page: Page, username: string) {
   await page.goto("/sign-up/");
-  await page.getByLabel("Email").fill(email);
-  await page.getByLabel("Password", { exact: true }).fill(PASSWORD);
-  await page.getByLabel("Confirm password").fill(PASSWORD);
+  await page.getByLabel("Username").fill(username);
+  await page.getByLabel("PIN", { exact: true }).fill(PIN);
+  await page.getByLabel("Confirm PIN").fill(PIN);
   await page.getByRole("button", { name: "Create account" }).click();
   await expect(page).toHaveURL(/\/dashboard\/$/);
   await synced(page);
@@ -35,12 +35,12 @@ async function snapshot(page: Page) {
   return { balances, tables, monthly };
 }
 
-async function signIn(browser: Browser, email: string) {
+async function signIn(browser: Browser, username: string) {
   const context = await browser.newContext();
   const page = await context.newPage();
   await page.goto("/sign-in/");
-  await page.getByLabel("Email").fill(email);
-  await page.getByLabel("Password").fill(PASSWORD);
+  await page.getByLabel("Username").fill(username);
+  await page.getByLabel("PIN", { exact: true }).fill(PIN);
   await page.getByRole("button", { name: "Sign in" }).click();
   await synced(page);
   return { context, page };
@@ -49,7 +49,7 @@ async function signIn(browser: Browser, email: string) {
 test("a backup restored into a new account gives identical balances", async ({ page, browser, browserName }) => {
   test.setTimeout(120_000);
   const stamp = `${Date.now()}-${browserName}`;
-  await signUp(page, `e2e-backup-a-${stamp}@example.com`);
+  await signUp(page, `e2e-backup-a-${stamp}`);
 
   // ---- Account A: a bank account, a wallet, a card, and a month of activity ----
   await visible(page, "Accounts").click();
@@ -114,8 +114,8 @@ test("a backup restored into a new account gives identical balances", async ({ p
   const b = await browser.newContext();
   try {
     const pageB = await b.newPage();
-    const emailB = `e2e-backup-b-${stamp}@example.com`;
-    await signUp(pageB, emailB);
+    const usernameB = `e2e-backup-b-${stamp}`;
+    await signUp(pageB, usernameB);
     await visible(pageB, "Settings").click();
     await pageB.getByLabel("Backup file").setInputFiles(file);
     await expect(pageB.getByTestId("restore-plan")).toContainText("3 accounts, 7 transactions");
@@ -125,7 +125,7 @@ test("a backup restored into a new account gives identical balances", async ({ p
     expect(await snapshot(pageB)).toEqual(original);
 
     // a second device of B pulls everything from the server: still identical
-    const other = await signIn(browser, emailB);
+    const other = await signIn(browser, usernameB);
     try {
       expect(await snapshot(other.page)).toEqual(original);
     } finally {

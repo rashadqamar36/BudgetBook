@@ -77,7 +77,7 @@ Open `.env.local` and paste the API URL and publishable key from step 3. Both va
 pnpm dev
 ```
 
-Open <http://localhost:3000>, create an account (local email confirmation is off), and you're in. Local emails, if any, appear in Mailpit at <http://127.0.0.1:54324>.
+Open <http://localhost:3000>, create an account with a username and 6-digit PIN, and you're in. Local emails, if any, appear in Mailpit at <http://127.0.0.1:54324>.
 
 > The service worker is only active in production builds. To try offline mode locally run `pnpm build` then `pnpm start`, open <http://localhost:3000>, and use DevTools > Network > Offline.
 
@@ -121,7 +121,7 @@ Recommended: **Vercel** for the app, **Supabase Cloud** (region: *South Asia (Mu
    pnpm exec supabase db push
    ```
 3. In **Authentication > URL Configuration**, set the Site URL to your Vercel domain and add `https://<your-domain>/auth/callback/` to the redirect URLs.
-4. In **Authentication > Providers > Email**, keep email confirmation on. In **Authentication > Policies / Password**, require at least 10 characters with lowercase, uppercase and digits, and enable leaked-password protection. Optionally enable TOTP multi-factor.
+4. Sign-in is a username and a 6-digit PIN (each username maps to an internal `@users.budgetbook.invalid` address that never gets mail). In **Authentication > Sign In / Providers > Email**, turn **Confirm email** off, set the minimum password length to 6 with no required characters, and leave leaked-password protection off. Keep **Authentication > Rate Limits** for sign-ins at 30 per 5 minutes per IP or lower.
 5. Run **Advisors > Security** and confirm there are no warnings.
 6. Consider the paid plan before storing real data: it adds daily backups and stops the project from pausing after a week of inactivity.
 

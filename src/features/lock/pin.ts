@@ -2,7 +2,7 @@
  * The optional app lock's PIN. It never leaves the device: only a salted PBKDF2
  * hash is kept, in this person's local database. A short PIN can be guessed from a
  * copy of the hash, so the real protection is the attempt limit: after
- * MAX_ATTEMPTS wrong PINs the app asks for the account password instead.
+ * MAX_ATTEMPTS wrong PINs the app asks for the account sign-in (username and PIN) instead.
  */
 
 export const MAX_ATTEMPTS = 5;
@@ -17,7 +17,7 @@ export interface LockSettings {
   failedAttempts: number;
   /** Face ID / Touch ID: a passkey on this device, used only to unlock */
   passkeyId: string | null;
-  /** Set after too many wrong PINs; cleared by signing in with the password */
+  /** Set after too many wrong PINs; cleared by signing in again */
   requirePassword: boolean;
 }
 

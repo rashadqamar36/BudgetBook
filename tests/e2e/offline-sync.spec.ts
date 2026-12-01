@@ -5,13 +5,13 @@ import { expect, test } from "@playwright/test";
  * reload offline, then reach the server when the connection returns.
  */
 test("a change made offline syncs when the connection returns", async ({ page, context, browserName }) => {
-  const email = `e2e-${Date.now()}-${browserName}@example.com`;
-  const password = "Sup3rSecretPass";
+  const username = `e2e-${Date.now()}-${browserName}`;
+  const pin = "480913";
 
   await page.goto("/sign-up/");
-  await page.getByLabel("Email").fill(email);
-  await page.getByLabel("Password", { exact: true }).fill(password);
-  await page.getByLabel("Confirm password").fill(password);
+  await page.getByLabel("Username").fill(username);
+  await page.getByLabel("PIN", { exact: true }).fill(pin);
+  await page.getByLabel("Confirm PIN").fill(pin);
   await page.getByRole("button", { name: "Create account" }).click();
   await expect(page).toHaveURL(/\/dashboard\/$/);
   await expect(page.getByText(/Good (morning|afternoon|evening)/)).toBeVisible();

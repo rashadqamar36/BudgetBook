@@ -106,7 +106,7 @@ export function LockSection() {
         <CardTitle className="flex items-center gap-2"><Lock className="size-5" /> App lock</CardTitle>
         <CardDescription>
           {settings
-            ? "BudgetBook asks for your PIN on this device. After 5 wrong tries, your account password is needed instead."
+            ? "BudgetBook asks for your PIN on this device. After 5 wrong tries, you need to sign in again with your username and account PIN."
             : "Ask for a PIN when BudgetBook opens on this device. The PIN stays on this device and is never sent anywhere."}
         </CardDescription>
       </CardHeader>

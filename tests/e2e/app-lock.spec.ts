@@ -6,7 +6,7 @@ import { expect, test, type Page } from "@playwright/test";
  * (tested with Chromium's virtual authenticator).
  */
 
-const PASSWORD = "Sup3rSecretPass";
+const PIN = "480913";
 // WebAuthn needs a domain name, not an IP address, as the site it belongs to
 test.use({ baseURL: "http://localhost:3000" });
 const visible = (page: Page, name: string) => page.getByRole("link", { name }).filter({ visible: true }).first();
@@ -20,11 +20,11 @@ async function enterPin(page: Page, pin: string) {
 }
 
 test("app lock with a PIN, a lockout, and Face ID / Touch ID", async ({ page, browserName }) => {
-  const email = `e2e-lock-${Date.now()}-${browserName}@example.com`;
+  const username = `e2e-lock-${Date.now()}-${browserName}`;
   await page.goto("/sign-up/");
-  await page.getByLabel("Email").fill(email);
-  await page.getByLabel("Password", { exact: true }).fill(PASSWORD);
-  await page.getByLabel("Confirm password").fill(PASSWORD);
+  await page.getByLabel("Username").fill(username);
+  await page.getByLabel("PIN", { exact: true }).fill(PIN);
+  await page.getByLabel("Confirm PIN").fill(PIN);
   await page.getByRole("button", { name: "Create account" }).click();
   await expect(page).toHaveURL(/\/dashboard\/$/);
 
@@ -57,9 +57,9 @@ test("app lock with a PIN, a lockout, and Face ID / Touch ID", async ({ page, br
   await expect(lock).toBeVisible();
   for (let i = 0; i < 5; i++) await enterPin(page, "9999");
   await expect(page).toHaveURL(/\/sign-in\/\?locked=1/);
-  await expect(page.getByText("For your security, sign in with your password to unlock BudgetBook.")).toBeVisible();
-  await page.getByLabel("Email").fill(email);
-  await page.getByLabel("Password").fill(PASSWORD);
+  await expect(page.getByText("For your security, sign in with your username and PIN to unlock BudgetBook.")).toBeVisible();
+  await page.getByLabel("Username").fill(username);
+  await page.getByLabel("PIN", { exact: true }).fill(PIN);
   await page.getByRole("button", { name: "Sign in" }).click();
   await expect(page).toHaveURL(/\/dashboard\/$/);
   await expect(lock).toHaveCount(0);

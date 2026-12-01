@@ -14,7 +14,7 @@ import { useLockState } from "./lock-store";
 import { unlockWithPasskey } from "./passkey";
 import { LOCK_META_KEY, MAX_ATTEMPTS, shouldLock, verifyPin, type LockSettings } from "./pin";
 
-/** Leave the app and ask for the account password. Unsynced changes stay on the device. */
+/** Leave the app and ask for the username and account PIN. Unsynced changes stay on the device. */
 async function requirePassword(db: BudgetBookDB, settings: LockSettings) {
   await db.setMeta(LOCK_META_KEY, { ...settings, requirePassword: true, failedAttempts: 0 });
   await supabase().auth.signOut({ scope: "local" }).catch(() => {});
@@ -45,7 +45,7 @@ function LockScreen({ db, settings }: { db: BudgetBookDB; settings: LockSettings
       }
       await db.setMeta(LOCK_META_KEY, { ...settings, failedAttempts: failed });
       const remaining = MAX_ATTEMPTS - failed;
-      setMessage(`Wrong PIN. ${remaining} ${remaining === 1 ? "try" : "tries"} left before you need your password.`);
+      setMessage(`Wrong PIN. ${remaining} ${remaining === 1 ? "try" : "tries"} left before you need to sign in again.`);
     } finally {
       setChecking(false);
     }
@@ -78,7 +78,7 @@ function LockScreen({ db, settings }: { db: BudgetBookDB; settings: LockSettings
         <Lock className="size-6 text-muted-foreground" />
         <h1 className="text-lg font-semibold">Enter your PIN</h1>
         <p role="status" aria-live="polite" className={cn("min-h-10 max-w-xs text-sm text-muted-foreground", message && "text-destructive")}>
-          {message ?? (left < MAX_ATTEMPTS ? `${left} ${left === 1 ? "try" : "tries"} left before you need your password.` : "BudgetBook is locked on this device.")}
+          {message ?? (left < MAX_ATTEMPTS ? `${left} ${left === 1 ? "try" : "tries"} left before you need to sign in again.` : "BudgetBook is locked on this device.")}
         </p>
       </div>
       <form
@@ -122,7 +122,7 @@ function LockScreen({ db, settings }: { db: BudgetBookDB; settings: LockSettings
         </Button>
       </form>
       <button type="button" className="text-sm text-primary hover:underline" onClick={() => void requirePassword(db, settings)}>
-        Forgot your PIN? Sign in with your password
+        Forgot this PIN? Sign in with your username and account PIN
       </button>
     </div>
   );
