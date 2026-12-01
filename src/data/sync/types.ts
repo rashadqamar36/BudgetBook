@@ -11,7 +11,7 @@ export interface PushMutation {
 }
 
 export type PushResult =
-  | { mutation_id: string; id: string; entity: string; status: "applied"; version?: number; change_seq?: number; replayed?: boolean }
+  | { mutation_id: string; id: string; entity: string; status: "applied"; version?: number; change_seq?: number; replayed?: boolean; restore?: boolean }
   | { mutation_id: string; id: string; entity: string; status: "conflict"; conflict_id: string; server_version: number }
   | { mutation_id: string; id: string; entity: string; status: "rejected"; code?: string; error: string };
 

@@ -1,5 +1,6 @@
 import { AccountSection } from "@/features/settings/account-section";
 import { ProfileSection } from "@/features/settings/profile-section";
+import { RemindersSection } from "@/features/reminders/reminders-section";
 import { SyncCenter } from "@/features/sync/sync-center";
 import { ThemeToggle } from "@/components/shared/theme-toggle";
 import { Card, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -27,6 +28,7 @@ export default function SettingsPage() {
           <ChevronRight className="size-5 text-muted-foreground" />
         </Card>
       </Link>
+      <RemindersSection />
       <SyncCenter />
       <AccountSection />
     </div>

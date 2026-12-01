@@ -23,6 +23,7 @@ import {
   shiftMonth,
   type IsoDate,
 } from "./periods";
+import { handledDates, isRuleActive, occurrencesBetween, ruleCursor } from "./recurring";
 
 export interface Ledger {
   accounts: Account[];
@@ -454,37 +455,7 @@ export function dayInMonth(key: string, day: number): IsoDate {
   return `${key}-${String(Math.min(day, daysInMonth(key))).padStart(2, "0")}`;
 }
 
-/** Occurrence dates of a recurring rule between two dates, inclusive. */
-export function occurrencesBetween(
-  rule: Pick<RecurringRule, "freq" | "interval_count" | "by_month_day" | "start_date" | "end_date">,
-  from: IsoDate,
-  to: IsoDate,
-): IsoDate[] {
-  const out: IsoDate[] = [];
-  const step = Math.max(1, rule.interval_count || 1);
-  const last = rule.end_date && rule.end_date < to ? rule.end_date : to;
-  const start = rule.start_date;
-  for (let n = 0; n < 10_000; n++) {
-    let date: IsoDate;
-    switch (rule.freq) {
-      case "daily":
-        date = addDaysIso(start, n * step);
-        break;
-      case "weekly":
-        date = addDaysIso(start, n * step * 7);
-        break;
-      case "monthly":
-        date = dayInMonth(shiftMonth(monthKey(start), n * step), rule.by_month_day ?? Number(start.slice(8, 10)));
-        break;
-      case "yearly":
-        date = dayInMonth(shiftMonth(monthKey(start), n * step * 12), Number(start.slice(8, 10)));
-        break;
-    }
-    if (date > last) break;
-    if (date >= from && date >= start) out.push(date);
-  }
-  return out;
-}
+export { occurrencesBetween };
 
 export interface UpcomingBill {
   key: string;
@@ -499,7 +470,8 @@ export interface UpcomingBill {
 
 const BILL_TYPES: readonly EntryType[] = ["expense", "card_purchase", "card_payment", "loan_repay"];
 
-function templateAmount(rule: RecurringRule): number {
+/** What one occurrence of a rule moves: the spending for purchases, otherwise the largest line. */
+export function templateAmount(rule: Pick<RecurringRule, "template">): number {
   const lines = rule.template?.postings ?? [];
   if (rule.template?.type === "expense" || rule.template?.type === "card_purchase") {
     return lines.filter((p) => p.category_id && p.amount > 0).reduce((s, p) => s + p.amount, 0);
@@ -530,16 +502,15 @@ export function upcomingBills(ledger: Ledger, postings: LivePosting[], today: Is
   const lookback = addDaysIso(today, -days);
   const bills: UpcomingBill[] = [];
 
-  // Recurring rules
-  const entered = new Set(
-    ledger.entries.filter((e) => !e.deleted_at && e.recurring_rule_id).map((e) => `${e.recurring_rule_id}|${e.recurrence_date}`),
-  );
+  // Recurring rules: open occurrences from the rule's cursor
   for (const rule of ledger.rules ?? []) {
-    if (rule.deleted_at || rule.paused_at || !BILL_TYPES.includes(rule.template?.type)) continue;
+    if (!isRuleActive(rule) || !BILL_TYPES.includes(rule.template?.type)) continue;
     const amount = templateAmount(rule);
-    const from = rule.mode === "remind" ? lookback : today;
-    for (const date of occurrencesBetween(rule, from, until)) {
-      if (entered.has(`${rule.id}|${date}`)) continue;
+    const handled = handledDates(rule.id, ledger.entries);
+    const cursor = ruleCursor(rule);
+    const earliest = rule.mode === "remind" ? lookback : today;
+    for (const date of occurrencesBetween(rule, cursor > earliest ? cursor : earliest, until)) {
+      if (handled.has(date)) continue;
       bills.push({
         key: `rule:${rule.id}:${date}`,
         kind: "recurring",

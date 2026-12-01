@@ -33,7 +33,7 @@ const SYNC_INTERVAL_MS = 60_000;
 const AFTER_WRITE_DELAY_MS = 2_000;
 
 /** A stable id for this browser/device, kept across sessions. */
-function deviceId(): string {
+export function deviceId(): string {
   const KEY = "budgetbook-device-id";
   try {
     let id = localStorage.getItem(KEY);

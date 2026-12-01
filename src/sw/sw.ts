@@ -28,7 +28,13 @@ self.addEventListener("message", (event) => {
   if (event.data?.type === "SKIP_WAITING") void self.skipWaiting();
 });
 
-// Web Push reminders (bills, card due dates) are wired up in Phase 6.
+/** Only paths inside the app are opened from a notification. */
+function appPath(url: unknown): string {
+  return typeof url === "string" && url.startsWith("/") && !url.startsWith("//") ? url : "/dashboard/";
+}
+
+// Web Push reminders: bills due, card payments due, budgets near or over the limit.
+// Sent by the send-reminders Edge Function (supabase/functions/send-reminders).
 self.addEventListener("push", (event) => {
   const data = (() => {
     try {
@@ -36,21 +42,33 @@ self.addEventListener("push", (event) => {
     } catch {
       return {};
     }
-  })() as { title?: string; body?: string; url?: string };
+  })() as { title?: string; body?: string; url?: string; tag?: string };
   event.waitUntil(
     self.registration.showNotification(data.title ?? "BudgetBook", {
       body: data.body,
       icon: "/icons/icon-192.png",
       badge: "/icons/icon-192.png",
-      data: { url: data.url ?? "/dashboard/" },
+      tag: data.tag,
+      data: { url: appPath(data.url) },
     }),
   );
 });
 
 self.addEventListener("notificationclick", (event) => {
   event.notification.close();
-  const url = (event.notification.data?.url as string) ?? "/dashboard/";
-  event.waitUntil(self.clients.openWindow(url));
+  const url = appPath(event.notification.data?.url);
+  event.waitUntil(
+    (async () => {
+      const windows = await self.clients.matchAll({ type: "window", includeUncontrolled: true });
+      const open = windows[0] as WindowClient | undefined;
+      if (open) {
+        await open.focus();
+        await open.navigate(url).catch(() => undefined);
+        return;
+      }
+      await self.clients.openWindow(url);
+    })(),
+  );
 });
 
 serwist.addEventListeners();

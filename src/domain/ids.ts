@@ -20,6 +20,11 @@ export function recurrenceEntryId(ruleId: string, occurrenceDate: string): strin
   return uuidv5(`${ruleId.toLowerCase()}|${occurrenceDate}`, RECURRENCE_NAMESPACE);
 }
 
+/** Id of line `index` of a generated occurrence, so regenerating it gives the same lines. */
+export function recurrencePostingId(entryId: string, index: number): string {
+  return uuidv5(`${entryId.toLowerCase()}|line|${index}`, RECURRENCE_NAMESPACE);
+}
+
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 export function isUuid(value: unknown): value is string {

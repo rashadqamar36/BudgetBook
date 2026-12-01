@@ -494,5 +494,11 @@
       // and column/key alignment. Set to "null" to emit raw, unformatted SQL.
       // "format_options": "{\"keywordCase\":\"upper\",\"indent\":2,\"maxWidth\":180,\"commaStyle\":\"trailing\"}",
     }
+  },
+
+  // Edge Functions. send-reminders is called by a scheduled job with its own secret
+  // (CRON_SECRET), not by signed-in people, so it checks that header itself.
+  "functions": {
+    "send-reminders": { "verify_jwt": false }
   }
 }

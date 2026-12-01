@@ -17,8 +17,9 @@ Architecture and the full plan: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
 | 2 | Project setup, Supabase schema and security, auth, offline data layer and sync engine, PWA | Done |
 | 3 | Dashboard, navigation, Quick Add, light and dark mode | Done |
 | 4 | Bank accounts, cash wallets and credit cards | Done |
-| 5 | Income, expenses, transfers, transaction history, custom categories, receipts | **This release** |
-| 6 to 9 | Budgets and recurring, reports, sync hardening, release | Planned |
+| 5 | Income, expenses, transfers, transaction history, custom categories, receipts | Done |
+| 6 | Monthly budgets with alerts, recurring transactions, push reminders | **This release** |
+| 7 to 9 | Reports, sync hardening, release | Planned |
 
 ## Tech stack
 
@@ -128,6 +129,32 @@ Recommended: **Vercel** for the app, **Supabase Cloud** (region: *South Asia (Mu
 2. Add the environment variables `NEXT_PUBLIC_SUPABASE_URL` and `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` (Production uses the prod project, Preview uses staging).
 3. Deploy. Every pull request gets a preview URL.
 
+### Reminders (Web Push, optional)
+
+Without these steps everything works except notifications: due bills still show in the app. On iPhone, push works only in the app added to the Home Screen (iOS 16.4 or later).
+
+1. Make a VAPID key pair once (PowerShell, in the project folder):
+   ```powershell
+   pnpm dlx web-push generate-vapid-keys
+   ```
+2. Add the **public** key to Vercel as `NEXT_PUBLIC_VAPID_PUBLIC_KEY` and redeploy. The public key is safe in the browser.
+3. Store the secrets in Supabase only (never in Vercel or the repository). Make `CRON_SECRET` a long random string, for example from a password manager:
+   ```powershell
+   pnpm exec supabase secrets set VAPID_PUBLIC_KEY=<public> VAPID_PRIVATE_KEY=<private> VAPID_SUBJECT=mailto:<your-email> CRON_SECRET=<random>
+   pnpm exec supabase functions deploy send-reminders
+   ```
+4. Schedule it every 30 minutes: in **Integrations**, enable **Cron** and **Vault**, then run in the SQL editor (the secret is read from Vault, so it is not stored in the job):
+   ```sql
+   select vault.create_secret('<the same CRON_SECRET>', 'reminders_cron_secret');
+   select cron.schedule('send-reminders', '*/30 * * * *', $$
+     select net.http_post(
+       url := 'https://<project-ref>.supabase.co/functions/v1/send-reminders',
+       headers := jsonb_build_object('Authorization', 'Bearer ' || (select decrypted_secret from vault.decrypted_secrets where name = 'reminders_cron_secret')),
+       body := '{}'::jsonb)
+   $$);
+   ```
+5. In the app: **Settings > Reminders > Turn on notifications**. Each reminder is sent once; the lead time (on the day to 14 days before) is a setting.
+
 The app has no server code, so any static host (Cloudflare Pages, Netlify) also works; copy the headers from `vercel.json`.
 
 ---
@@ -140,6 +167,7 @@ The app has no server code, so any static host (Cloudflare Pages, Netlify) also 
 - The database rejects unbalanced or mis-shaped entries (for example a transfer that touches an expense category, or a card payment booked as an expense).
 - Every financial change is recorded in an insert-only audit log.
 - Signing out removes the local copy from the device.
+- Push reminders are sent by an Edge Function that only a scheduled job holding `CRON_SECRET` can call. The VAPID private key and the service-role key live in Supabase secrets, never in the app. Reminder texts never include account numbers.
 - Never store banking passwords, PINs, CVVs or full account or card numbers. The forms have no fields for them.
 
 ## Project structure
