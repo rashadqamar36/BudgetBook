@@ -11,15 +11,16 @@ import { useAuth } from "@/features/auth/auth-provider";
 import { NotConfigured } from "@/features/auth/not-configured";
 import { emailSchema, firstError, friendlyAuthError } from "@/features/auth/validation";
 
-/** After "Sign in again" in the Sync Center: nothing on this device was removed. */
+/** Why the person is here again; in both cases nothing on this device was removed. */
 function AgainNote() {
-  const again = useSearchParams().get("again") === "1";
-  if (!again) return null;
-  return (
-    <p role="status" className="rounded-xl bg-secondary px-3 py-2.5 text-sm">
-      Your session ended. Sign in with the same account and the changes waiting on this device will sync.
-    </p>
-  );
+  const params = useSearchParams();
+  const text = params.get("locked") === "1"
+    ? "For your security, sign in with your password to unlock BudgetBook."
+    : params.get("again") === "1"
+      ? "Your session ended. Sign in with the same account and the changes waiting on this device will sync."
+      : null;
+  if (!text) return null;
+  return <p role="status" className="rounded-xl bg-secondary px-3 py-2.5 text-sm">{text}</p>;
 }
 
 export default function SignInPage() {

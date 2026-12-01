@@ -7,7 +7,7 @@ A private, offline-first personal finance app for iPhone (installed from Safari 
 - **Local first.** Everything you enter is saved on the device (IndexedDB) and synced to Supabase when there is a connection. Conflicts are never resolved silently.
 - **Private.** Row Level Security on every table, writes only through validated database functions, and no full account numbers, card numbers, CVVs or banking passwords are ever stored.
 
-Architecture and the full plan: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
+Architecture and the full plan: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md). Going live: [docs/RELEASE.md](docs/RELEASE.md). Security review: [docs/SECURITY-REVIEW.md](docs/SECURITY-REVIEW.md). Real-iPhone checks: [docs/IPHONE-TEST-CHECKLIST.md](docs/IPHONE-TEST-CHECKLIST.md).
 
 ## Status
 
@@ -20,8 +20,8 @@ Architecture and the full plan: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
 | 5 | Income, expenses, transfers, transaction history, custom categories, receipts | Done |
 | 6 | Monthly budgets with alerts, recurring transactions, push reminders | Done |
 | 7 | Reports and analytics with PDF, Excel and CSV exports | Done |
-| 8 | Offline and sync hardening: conflicts resolved in the Sync Center, retry with backoff, sign in again without losing changes | **This release** |
-| 9 | Security review, testing on iPhone, production release | Planned |
+| 8 | Offline and sync hardening: conflicts resolved in the Sync Center, retry with backoff, sign in again without losing changes | Done |
+| 9 | Security review, financial calculation tests, phone and iPad layout tests, backup and restore, app lock with Face ID, CSV statement import, release guide | **This release** |
 
 ## Tech stack
 
