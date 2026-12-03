@@ -78,7 +78,7 @@ export function QuickAddButton({ variant }: { variant: "fab" | "sidebar" }) {
       <button
         type="button"
         onClick={() => openEntry()}
-        className="flex h-11 items-center justify-center gap-2 rounded-xl bg-primary px-4 text-sm font-semibold text-primary-foreground shadow-sm transition hover:bg-primary/90 active:scale-[0.98]"
+        className="flex h-12 items-center justify-center gap-2 rounded-full bg-hero px-4 text-sm font-semibold text-white shadow-lg shadow-primary/30 transition hover:brightness-110 active:scale-[0.98]"
       >
         <Plus className="size-5" /> Quick add
       </button>
@@ -90,8 +90,8 @@ export function QuickAddButton({ variant }: { variant: "fab" | "sidebar" }) {
       onClick={() => openEntry()}
       aria-label="Quick add"
       className={cn(
-        "fixed right-[max(1rem,env(safe-area-inset-right))] z-30 grid size-14 place-items-center rounded-full bg-primary text-primary-foreground shadow-lg shadow-primary/30 transition active:scale-95 md:hidden",
-        "bottom-[calc(4rem+env(safe-area-inset-bottom)+1rem)]",
+        "fixed right-[max(1.25rem,env(safe-area-inset-right))] z-30 grid size-14 place-items-center rounded-full bg-hero text-white shadow-xl shadow-primary/35 ring-4 ring-background transition active:scale-95 md:hidden",
+        "bottom-[calc(max(0.75rem,env(safe-area-inset-bottom))+4rem+0.875rem)]",
       )}
     >
       <Plus className="size-7" strokeWidth={2.4} />

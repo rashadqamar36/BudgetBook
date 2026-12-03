@@ -30,14 +30,14 @@ function isActive(pathname: string, href: string) {
   return pathname === href || pathname.startsWith(href) || pathname + "/" === href;
 }
 
-/** Sidebar on desktop, bottom navigation on phones, safe areas respected on iPhone. */
+/** Sidebar on desktop, a floating tab bar on phones, iOS-style large titles, safe areas respected on iPhone. */
 export function AppShell({ title, children }: { title: string; children: React.ReactNode }) {
   const pathname = usePathname();
 
   return (
-    <div className="min-h-dvh md:grid md:grid-cols-[260px_minmax(0,1fr)]">
+    <div className="min-h-dvh md:grid md:grid-cols-[264px_minmax(0,1fr)]">
       {/* Desktop sidebar */}
-      <aside className="sticky top-0 hidden h-dvh flex-col gap-8 border-r bg-card/60 px-4 py-6 backdrop-blur md:flex">
+      <aside className="sticky top-0 hidden h-dvh flex-col gap-8 bg-card px-4 py-6 shadow-[var(--shadow-card)] md:flex dark:border-r">
         <Link href="/dashboard/" className="px-2"><AppLogo /></Link>
         <QuickAddButton variant="sidebar" />
         <nav aria-label="Main" className="flex flex-col gap-1">
@@ -49,11 +49,11 @@ export function AppShell({ title, children }: { title: string; children: React.R
                 href={href}
                 aria-current={active ? "page" : undefined}
                 className={cn(
-                  "flex h-11 items-center gap-3 rounded-xl px-3 text-sm font-medium text-muted-foreground transition-colors hover:bg-accent hover:text-accent-foreground",
-                  active && "bg-accent text-accent-foreground",
+                  "flex h-11 items-center gap-3 rounded-full px-4 text-sm font-medium text-muted-foreground transition-colors hover:bg-secondary hover:text-foreground",
+                  active && "bg-accent font-semibold text-accent-foreground hover:bg-accent hover:text-accent-foreground",
                 )}
               >
-                <Icon className="size-5" /> {label}
+                <Icon className="size-5" strokeWidth={active ? 2.3 : 1.9} /> {label}
               </Link>
             );
           })}
@@ -62,14 +62,14 @@ export function AppShell({ title, children }: { title: string; children: React.R
       </aside>
 
       <div className="pl-safe pr-safe flex min-h-dvh min-w-0 flex-col">
-        {/* Header */}
-        <header className="pt-safe sticky top-0 z-20 border-b bg-background/80 backdrop-blur-xl">
-          <div className="mx-auto flex h-14 w-full max-w-5xl items-center justify-between gap-3 px-4 md:h-16 md:px-8">
-            <h1 className="truncate text-lg font-semibold tracking-tight md:text-xl">{title}</h1>
-            <div className="flex items-center gap-1 md:hidden">
+        {/* Phone toolbar: actions only, the large title sits below it */}
+        <header className="pt-safe sticky top-0 z-20 bg-background/80 backdrop-blur-xl backdrop-saturate-150 md:hidden">
+          <div className="mx-auto flex h-12 w-full max-w-5xl items-center justify-between gap-3 px-4">
+            <AppLogo showName={false} className="[&>span]:size-8" />
+            <div className="flex items-center gap-1">
               {!isActive(pathname, "/reports/") && (
-                <Link href="/reports/" aria-label="Reports" className="grid size-10 place-items-center rounded-xl text-muted-foreground hover:bg-accent">
-                  <BarChart3 className="size-5" />
+                <Link href="/reports/" aria-label="Reports" className="grid size-9 place-items-center rounded-full bg-card text-foreground shadow-[var(--shadow-card)]">
+                  <BarChart3 className="size-[18px]" />
                 </Link>
               )}
               <SyncBadge />
@@ -77,32 +77,35 @@ export function AppShell({ title, children }: { title: string; children: React.R
           </div>
         </header>
 
-        <main className="mx-auto w-full max-w-5xl flex-1 px-4 py-6 pb-28 md:px-8 md:pb-10">{children}</main>
+        <main className="mx-auto w-full max-w-5xl flex-1 px-4 pt-2 pb-40 md:px-8 md:pt-10 md:pb-12">
+          {title && <h1 className="mb-5 truncate text-[2rem] leading-tight font-bold tracking-tight md:text-[2.25rem]">{title}</h1>}
+          {children}
+        </main>
 
         <QuickAddButton variant="fab" />
         <QuickAddSheet />
         <RecurringRunner />
 
-        {/* Mobile bottom navigation */}
+        {/* Phone tab bar: a floating pill above the home indicator */}
         <nav
           aria-label="Main"
-          className="pb-safe fixed inset-x-0 bottom-0 z-30 border-t bg-background/95 backdrop-blur-xl md:hidden"
+          className="pointer-events-none fixed inset-x-0 bottom-0 z-30 px-4 pb-[max(0.75rem,env(safe-area-inset-bottom))] md:hidden"
         >
-          <ul className="pl-safe pr-safe grid grid-cols-5">
+          <ul className="pointer-events-auto mx-auto grid h-16 max-w-md grid-cols-5 rounded-full bg-nav p-1.5 text-nav-foreground shadow-2xl shadow-black/25 backdrop-blur-xl ring-1 ring-white/10">
             {NAV_ITEMS.filter((n) => n.mobile !== false).map(({ href, label, icon: Icon }) => {
               const active = isActive(pathname, href);
               return (
-                <li key={href}>
+                <li key={href} className="min-w-0">
                   <Link
                     href={href}
                     aria-current={active ? "page" : undefined}
                     className={cn(
-                      "flex h-16 flex-col items-center justify-center gap-1 text-[11px] font-medium text-muted-foreground",
-                      active && "text-primary",
+                      "flex h-full flex-col items-center justify-center gap-0.5 rounded-full text-[10px] font-medium text-nav-foreground/60 transition-colors",
+                      active && "bg-white/15 text-nav-foreground",
                     )}
                   >
-                    <Icon className="size-6" strokeWidth={active ? 2.3 : 1.8} />
-                    {label}
+                    <Icon className="size-[22px]" strokeWidth={active ? 2.3 : 1.8} />
+                    <span className="max-w-full truncate px-1">{label}</span>
                   </Link>
                 </li>
               );

@@ -5,70 +5,86 @@
 
 /*
  * Design tokens. Light and dark share names; components only use tokens.
- * Neutral, calm surfaces with one confident accent, in the spirit of modern fintech apps.
+ * Soft grey canvas, borderless white cards, one deep indigo accent and vivid
+ * gradients for money cards, in the spirit of modern iOS fintech apps.
  */
 :root {
-  --radius: 1rem;
-  --background: oklch(0.985 0.002 260);
-  --foreground: oklch(0.18 0.01 260);
+  --radius: 1.25rem;
+  --background: oklch(0.966 0.006 270);
+  --foreground: oklch(0.2 0.03 270);
   --card: oklch(1 0 0);
-  --card-foreground: oklch(0.18 0.01 260);
+  --card-foreground: oklch(0.2 0.03 270);
   --popover: oklch(1 0 0);
-  --popover-foreground: oklch(0.18 0.01 260);
-  --primary: oklch(0.52 0.19 265);
+  --popover-foreground: oklch(0.2 0.03 270);
+  --primary: oklch(0.47 0.21 272);
   --primary-foreground: oklch(0.99 0 0);
-  --secondary: oklch(0.955 0.005 260);
-  --secondary-foreground: oklch(0.25 0.01 260);
-  --muted: oklch(0.955 0.005 260);
-  --muted-foreground: oklch(0.52 0.015 260);
-  --accent: oklch(0.95 0.02 265);
-  --accent-foreground: oklch(0.3 0.08 265);
-  --destructive: oklch(0.58 0.21 27);
-  --success: oklch(0.6 0.14 155);
-  --warning: oklch(0.75 0.15 75);
-  --border: oklch(0.91 0.005 260);
-  --input: oklch(0.91 0.005 260);
-  --ring: oklch(0.52 0.19 265);
-  --shadow-card: 0 1px 2px oklch(0 0 0 / 0.04), 0 8px 24px oklch(0 0 0 / 0.05);
+  --secondary: oklch(0.945 0.008 270);
+  --secondary-foreground: oklch(0.28 0.03 270);
+  --muted: oklch(0.945 0.008 270);
+  --muted-foreground: oklch(0.54 0.02 270);
+  --accent: oklch(0.94 0.03 272);
+  --accent-foreground: oklch(0.36 0.15 272);
+  --destructive: oklch(0.6 0.22 25);
+  --success: oklch(0.6 0.15 155);
+  --warning: oklch(0.76 0.16 70);
+  --border: oklch(0.915 0.008 270);
+  --input: oklch(0.915 0.008 270);
+  --ring: oklch(0.47 0.21 272);
+  --shadow-card: 0 1px 2px oklch(0.3 0.05 270 / 0.04), 0 10px 30px -12px oklch(0.3 0.08 270 / 0.12);
 
-  /* Charts: validated categorical pair (blue, orange), recessive grid and axis */
-  --chart-1: #257de0;
-  --chart-2: #f47230;
-  --chart-muted: #b4b9c2;
-  --chart-grid: #e7e8eb;
-  --chart-axis: #c2c5cb;
-  --chart-track: #dbe8fb;
+  /* The floating tab bar and the hero card */
+  --nav: oklch(0.25 0.09 272);
+  --nav-foreground: oklch(0.99 0 0);
+  --hero-from: oklch(0.5 0.22 275);
+  --hero-to: oklch(0.38 0.17 262);
+
+  /* Charts: income and spending, recessive grid and axis */
+  --chart-1: #4f5bd5;
+  --chart-2: #f2683c;
+  --chart-income: #22b07d;
+  --chart-expense: #f2683c;
+  --chart-muted: #b4b9c6;
+  --chart-grid: #eceef3;
+  --chart-axis: #c9ccd5;
+  --chart-track: #e6e8f7;
 }
 
 .dark {
-  --background: oklch(0.14 0.008 260);
-  --foreground: oklch(0.96 0.003 260);
-  --card: oklch(0.19 0.01 260);
-  --card-foreground: oklch(0.96 0.003 260);
-  --popover: oklch(0.19 0.01 260);
-  --popover-foreground: oklch(0.96 0.003 260);
-  --primary: oklch(0.68 0.16 265);
-  --primary-foreground: oklch(0.14 0.01 260);
-  --secondary: oklch(0.24 0.01 260);
-  --secondary-foreground: oklch(0.94 0.003 260);
-  --muted: oklch(0.24 0.01 260);
-  --muted-foreground: oklch(0.7 0.012 260);
-  --accent: oklch(0.27 0.04 265);
-  --accent-foreground: oklch(0.92 0.03 265);
-  --destructive: oklch(0.65 0.2 25);
-  --success: oklch(0.7 0.14 155);
+  --background: oklch(0.13 0.008 270);
+  --foreground: oklch(0.97 0.004 270);
+  --card: oklch(0.195 0.012 270);
+  --card-foreground: oklch(0.97 0.004 270);
+  --popover: oklch(0.22 0.014 270);
+  --popover-foreground: oklch(0.97 0.004 270);
+  --primary: oklch(0.68 0.17 275);
+  --primary-foreground: oklch(0.14 0.02 270);
+  --secondary: oklch(0.25 0.014 270);
+  --secondary-foreground: oklch(0.94 0.004 270);
+  --muted: oklch(0.25 0.014 270);
+  --muted-foreground: oklch(0.7 0.015 270);
+  --accent: oklch(0.28 0.05 272);
+  --accent-foreground: oklch(0.92 0.04 272);
+  --destructive: oklch(0.67 0.2 25);
+  --success: oklch(0.72 0.15 155);
   --warning: oklch(0.8 0.14 75);
-  --border: oklch(1 0 0 / 0.08);
-  --input: oklch(1 0 0 / 0.12);
-  --ring: oklch(0.68 0.16 265);
-  --shadow-card: 0 1px 2px oklch(0 0 0 / 0.3), 0 8px 24px oklch(0 0 0 / 0.25);
+  --border: oklch(1 0 0 / 0.07);
+  --input: oklch(1 0 0 / 0.1);
+  --ring: oklch(0.68 0.17 275);
+  --shadow-card: 0 1px 2px oklch(0 0 0 / 0.3), 0 10px 30px -12px oklch(0 0 0 / 0.5);
 
-  --chart-1: #338ced;
-  --chart-2: #e76624;
-  --chart-muted: #6e737c;
-  --chart-grid: #2c2f35;
-  --chart-axis: #464a52;
-  --chart-track: #1d3250;
+  --nav: oklch(0.27 0.02 270 / 0.92);
+  --nav-foreground: oklch(0.98 0 0);
+  --hero-from: oklch(0.45 0.19 275);
+  --hero-to: oklch(0.3 0.13 262);
+
+  --chart-1: #7b85ee;
+  --chart-2: #f47b4f;
+  --chart-income: #34c38f;
+  --chart-expense: #f47b4f;
+  --chart-muted: #6e7380;
+  --chart-grid: #2a2d36;
+  --chart-axis: #454a55;
+  --chart-track: #2a2f4d;
 }
 
 @theme inline {
@@ -105,6 +121,10 @@
   --color-chart-grid: var(--chart-grid);
   --color-chart-axis: var(--chart-axis);
   --color-chart-track: var(--chart-track);
+  --color-chart-income: var(--chart-income);
+  --color-chart-expense: var(--chart-expense);
+  --color-nav: var(--nav);
+  --color-nav-foreground: var(--nav-foreground);
 }
 
 @layer base {
@@ -138,6 +158,20 @@
 }
 @utility pr-safe {
   padding-right: env(safe-area-inset-right);
+}
+
+/* The signature gradient: hero card, quick-add button */
+@utility bg-hero {
+  background-image:
+    radial-gradient(120% 140% at 100% 0%, oklch(1 0 0 / 0.16) 0%, transparent 45%),
+    linear-gradient(135deg, var(--hero-from), var(--hero-to));
+}
+
+/* iOS-style search field: filled, no border */
+@utility search-field {
+  border-color: transparent;
+  background-color: color-mix(in oklch, var(--secondary), var(--foreground) 4%);
+  box-shadow: none;
 }
 
 @media (prefers-reduced-motion: reduce) {

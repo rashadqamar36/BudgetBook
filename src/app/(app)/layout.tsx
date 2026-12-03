@@ -8,6 +8,8 @@ import { LockGate } from "@/features/lock/lock-gate";
 const TITLES: Record<string, string> = {
   "/dashboard/": "Overview",
   "/accounts/": "Accounts",
+  // the account's own card is the page's heading
+  "/accounts/view/": "",
   "/transactions/": "Activity",
   "/budgets/": "Budgets",
   "/settings/": "Settings",
@@ -19,7 +21,7 @@ const TITLES: Record<string, string> = {
 export default function AppLayout({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
   const key = pathname.endsWith("/") ? pathname : `${pathname}/`;
-  const title = TITLES[key] ?? NAV_ITEMS.find((n) => key.startsWith(n.href))?.label ?? "";
+  const title = key in TITLES ? TITLES[key] : NAV_ITEMS.find((n) => key.startsWith(n.href))?.label ?? "";
   return (
     <AuthGate>
       <LockGate>

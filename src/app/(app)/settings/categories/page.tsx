@@ -2,12 +2,12 @@
 
 import { ChevronLeft, Plus } from "lucide-react";
 import Link from "next/link";
-import { createElement, useMemo, useState } from "react";
+import { useMemo, useState } from "react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import type { Category, CategoryKind } from "@/domain/types";
-import { categoryIcon } from "@/features/categories/appearance";
+import { CategoryAvatar } from "@/features/categories/category-avatar";
 import { CATEGORY_KIND_LABELS } from "@/features/categories/category-form";
 import { useLedger } from "@/features/ledger/use-ledger";
 import { useQuickAdd } from "@/features/quick-add/store";
@@ -18,12 +18,9 @@ function CategoryItem({ category, count, sub }: { category: Category; count: num
   return (
     <li>
       <button type="button" onClick={() => openCategory(category.id)}
-        className={cn("flex w-full items-center gap-3 rounded-xl px-2 py-2 text-left hover:bg-accent/60", sub && "pl-10")}>
-        <span className="grid size-9 shrink-0 place-items-center rounded-xl bg-secondary text-secondary-foreground"
-          style={category.color ? { background: category.color, color: "white" } : undefined}>
-          {createElement(categoryIcon(category.icon), { className: "size-4" })}
-        </span>
-        <span className="min-w-0 flex-1 truncate text-sm font-medium">{category.name}</span>
+        className={cn("flex w-full items-center gap-3 rounded-2xl px-2 py-2 text-left hover:bg-secondary/70", sub && "pl-10")}>
+        <CategoryAvatar size="sm" category={category} />
+        <span className="min-w-0 flex-1 truncate text-[15px] font-medium">{category.name}</span>
         {category.archived_at && <Badge>Archived</Badge>}
         <span className="shrink-0 text-xs text-muted-foreground tabular-nums">{count || ""}</span>
       </button>

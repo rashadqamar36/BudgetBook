@@ -81,3 +81,20 @@ export const CATEGORY_ICONS: Record<string, LucideIcon> = {
 export function categoryIcon(icon: string | null | undefined): LucideIcon {
   return (icon && CATEGORY_ICONS[icon]) || Tag;
 }
+
+/**
+ * Vivid avatar colours for categories without a colour of their own. White icons
+ * read on each, in light and dark mode. Picked from the name, so a category keeps
+ * its colour everywhere and across devices.
+ */
+export const AVATAR_COLORS = ["#4f5bd5", "#22a06b", "#f2683c", "#e2445c", "#0ea5e9", "#a855f7", "#d97706", "#14b8a6", "#ec4899", "#64748b"] as const;
+
+export function colorFor(key: string): string {
+  let h = 0;
+  for (let i = 0; i < key.length; i++) h = (h * 31 + key.charCodeAt(i)) >>> 0;
+  return AVATAR_COLORS[h % AVATAR_COLORS.length];
+}
+
+export function categoryColor(c: { name: string; color?: string | null }): string {
+  return c.color || colorFor(c.name);
+}

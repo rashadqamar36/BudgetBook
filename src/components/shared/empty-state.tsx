@@ -13,8 +13,8 @@ export function EmptyState({
   className?: string;
 }) {
   return (
-    <div className={cn("flex flex-col items-center gap-3 rounded-2xl border border-dashed px-6 py-12 text-center", className)}>
-      <span className="grid size-12 place-items-center rounded-2xl bg-accent text-accent-foreground">
+    <div className={cn("flex flex-col items-center gap-3 rounded-3xl bg-card px-6 py-12 shadow-[var(--shadow-card)] text-center", className)}>
+      <span className="grid size-14 place-items-center rounded-full bg-accent text-accent-foreground">
         <Icon className="size-6" />
       </span>
       <h2 className="text-base font-semibold">{title}</h2>

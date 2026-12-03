@@ -90,10 +90,9 @@ export default function DashboardPage() {
   return (
     <div className="flex flex-col gap-6">
       <div className="flex flex-col gap-4">
-        <div>
-          <p className="text-sm text-muted-foreground">{greeting()}</p>
-          <h2 className="text-2xl font-semibold tracking-tight">{name}</h2>
-        </div>
+        <h2 className="-mt-3 text-[15px] text-muted-foreground">
+          {greeting()}, <span className="font-semibold text-foreground">{name}</span>
+        </h2>
         <PeriodFilter today={today} />
       </div>
 
@@ -118,7 +117,7 @@ export default function DashboardPage() {
             <BalanceStats sheet={report.sheet} money={money} />
           </section>
 
-          <h3 className="-mb-3 text-sm font-medium text-muted-foreground">{report.words.nowCap}</h3>
+          <h3 className="-mb-2 text-xl font-bold tracking-tight">{report.words.nowCap}</h3>
           <section aria-label={`Income and spending ${report.words.now}`} className="grid grid-cols-2 gap-3 md:grid-cols-4 md:gap-4 [&>*]:min-w-0">
             <PeriodStats totals={report.totals} previous={report.previousTotals} previousLabel={report.words.prev} money={money} />
             <BudgetStat budget={report.budget} money={money} />
@@ -143,7 +142,7 @@ export default function DashboardPage() {
 
           <section className="grid gap-4 lg:grid-cols-2 [&>*]:min-w-0">
             <div className="flex flex-col gap-4">
-              <CategoryBreakdownCard slices={report.breakdown.slices} total={report.breakdown.total} money={money} />
+              <CategoryBreakdownCard slices={report.breakdown.slices} total={report.breakdown.total} money={money} categories={ledger?.categoriesById} />
               <UpcomingBills bills={report.bills} today={today} money={money} />
             </div>
             <div className="flex flex-col gap-4">

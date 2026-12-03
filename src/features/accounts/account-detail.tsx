@@ -1,6 +1,6 @@
 "use client";
 
-import { Archive, ArchiveRestore, ArrowDownLeft, ArrowLeft, ArrowLeftRight, ArrowUpRight, CreditCard, Pencil, Scale, Wallet, type LucideIcon } from "lucide-react";
+import { Archive, ArchiveRestore, ArrowDownLeft, ArrowLeftRight, ChevronLeft, ArrowUpRight, CreditCard, Pencil, Scale, Wallet, type LucideIcon } from "lucide-react";
 import Link from "next/link";
 import { useMemo, useState } from "react";
 import { toast } from "sonner";
@@ -16,7 +16,9 @@ import { useMoney } from "@/features/profile/use-money";
 import { useQuickAdd } from "@/features/quick-add/store";
 import { useSync } from "@/features/sync/sync-provider";
 import { cn } from "@/lib/utils";
-import { AccountBadge, KIND_LABELS, NETWORK_LABELS } from "./appearance";
+import { KIND_LABELS, NETWORK_LABELS } from "./appearance";
+import { CategoryAvatar } from "@/features/categories/category-avatar";
+import { MoneyCard } from "./money-card";
 import { CardLimits, CurrentCycle, Statements } from "./card-panel";
 import { prepareArchive } from "./prepare-account";
 
@@ -28,9 +30,9 @@ function Action({ icon: Icon, label, onClick, disabled }: { icon: LucideIcon; la
       type="button"
       onClick={onClick}
       disabled={disabled}
-      className="flex flex-col items-center gap-1.5 rounded-2xl border bg-card px-2 py-3 text-xs font-medium shadow-[var(--shadow-card)] transition hover:bg-accent active:scale-[0.98] disabled:opacity-50"
+      className="flex flex-col items-center gap-1.5 rounded-3xl border border-transparent bg-card px-2 py-3 text-xs font-semibold shadow-[var(--shadow-card)] transition hover:bg-accent dark:border-border active:scale-[0.98] disabled:opacity-50"
     >
-      <span className="grid size-9 place-items-center rounded-full bg-accent text-accent-foreground">
+      <span className="grid size-10 place-items-center rounded-full bg-primary text-primary-foreground shadow-md shadow-primary/25">
         <Icon className="size-4" />
       </span>
       {label}
@@ -106,29 +108,34 @@ export function AccountDetail({ id }: { id: string }) {
 
   return (
     <div className="flex flex-col gap-4">
-      <Link href="/accounts/" className="-mb-1 flex w-fit items-center gap-1 text-sm text-muted-foreground hover:text-foreground">
-        <ArrowLeft className="size-4" /> Accounts
+      <Link href="/accounts/" className="-mb-1 flex w-fit items-center gap-1 text-[17px] font-medium text-primary">
+        <ChevronLeft className="size-5" /> Accounts
       </Link>
 
-      <Card className="gap-5">
-        <div className="flex items-start gap-3">
-          <AccountBadge kind={account.kind} icon={account.icon} color={account.color} size="lg" />
-          <div className="min-w-0 flex-1">
-            <h2 className="truncate text-lg font-semibold tracking-tight">{account.name}</h2>
-            <p className="truncate text-sm text-muted-foreground">
-              {[KIND_LABELS[account.kind], account.institution_name, view.card?.card_name, view.card?.network && NETWORK_LABELS[view.card.network], masked].filter(Boolean).join(" · ")}
-            </p>
-          </div>
-          {archived && <span className="rounded-full bg-secondary px-2.5 py-1 text-xs font-medium">Archived</span>}
-        </div>
-        <div>
-          <p className="text-sm text-muted-foreground">{liability ? "Outstanding" : "Current balance"}</p>
-          <p data-testid="account-balance" className={cn("text-3xl font-semibold tracking-tight tabular-nums", view.balance < 0 && "text-destructive")}>{money(view.balance)}</p>
-          {account.currency !== currency && <p className="mt-1 text-xs text-muted-foreground">In {account.currency}; not included in your totals.</p>}
-        </div>
-        {summary && <CardLimits summary={summary} money={money} />}
-        {account.notes && <p className="whitespace-pre-line rounded-xl bg-secondary p-3 text-sm">{account.notes}</p>}
-      </Card>
+      <div className="mx-auto w-full max-w-md md:mx-0">
+        <MoneyCard
+          variant="hero"
+          account={account}
+          card={view.card}
+          amountLabel={liability ? "Outstanding" : "Current balance"}
+          amount={money(view.balance)}
+          amountTestId="account-balance"
+          footnote={view.card?.card_name}
+        />
+      </div>
+      <div className="-mt-1 flex flex-wrap items-center gap-2">
+        <p className="min-w-0 flex-1 truncate text-sm text-muted-foreground">
+          {[KIND_LABELS[account.kind], account.institution_name, view.card?.network && NETWORK_LABELS[view.card.network], masked].filter(Boolean).join(" · ")}
+        </p>
+        {archived && <span className="rounded-full bg-card px-2.5 py-1 text-xs font-medium shadow-[var(--shadow-card)]">Archived</span>}
+      </div>
+      {account.currency !== currency && <p className="-mt-2 text-xs text-muted-foreground">In {account.currency}; not included in your totals.</p>}
+      {(summary || account.notes) && (
+        <Card className="gap-4">
+          {summary && <CardLimits summary={summary} money={money} />}
+          {account.notes && <p className="whitespace-pre-line rounded-xl bg-secondary p-3 text-sm">{account.notes}</p>}
+        </Card>
+      )}
 
       {!archived && (
         <div className="grid grid-cols-4 gap-2">
@@ -168,10 +175,11 @@ export function AccountDetail({ id }: { id: string }) {
               const e = view.summaries.get(row.entryId)!;
               const up = row.change > 0;
               return (
-                <li key={row.entryId} className="border-b last:border-0">
+                <li key={row.entryId} className="border-b border-border/60 last:border-0">
                   <button type="button" onClick={() => openDetails(row.entryId)} className="flex w-full items-center gap-3 py-2.5 text-left">
+                  <CategoryAvatar size="sm" category={e.direction === "move" ? null : e.category} fallbackIcon={e.direction === "in" ? ArrowDownLeft : e.direction === "out" ? ArrowUpRight : ArrowLeftRight} />
                   <span className="block min-w-0 flex-1">
-                    <span className="block truncate text-sm font-medium">{e.title}</span>
+                    <span className="block truncate text-[15px] font-semibold">{e.title}</span>
                     <span className="block truncate text-xs text-muted-foreground">{formatDay(row.date)} · {e.detail}</span>
                   </span>
                   <span className="block shrink-0 text-right">

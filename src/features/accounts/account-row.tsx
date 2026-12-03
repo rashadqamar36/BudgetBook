@@ -32,10 +32,10 @@ export function AccountRow({
   const masked = maskedNumber(account.number_last4);
   return (
     <li>
-      <Link href={accountHref(account.id)} className="-mx-2 flex items-center gap-3 rounded-xl px-2 py-2.5 transition-colors hover:bg-accent/60">
+      <Link href={accountHref(account.id)} className="-mx-2 flex items-center gap-3 rounded-2xl px-2 py-2.5 transition-colors hover:bg-secondary/70">
         <AccountBadge kind={account.kind} icon={account.icon} color={account.color} />
         <div className="min-w-0 flex-1">
-          <p className="truncate text-sm font-medium">{account.name}</p>
+          <p className="truncate text-[15px] font-semibold">{account.name}</p>
           <p className="truncate text-xs text-muted-foreground">
             {[
               account.institution_name || KIND_LABELS[account.kind],
