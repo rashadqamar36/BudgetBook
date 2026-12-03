@@ -6,11 +6,13 @@ import { ColumnChart } from "@/components/charts/column-chart";
 import { LineChart } from "@/components/charts/line-chart";
 import { addDaysIso, formatDay, monthLabel } from "@/domain/periods";
 import type { CategorySlice, MonthPoint } from "@/domain/reports";
+import type { Category } from "@/domain/types";
+import { categoryColor } from "@/features/categories/appearance";
 
 type Fmt = (minor: number) => string;
 
-const INCOME = { label: "Income", color: "var(--chart-1)" };
-const SPENDING = { label: "Spending", color: "var(--chart-2)" };
+const INCOME = { label: "Income", color: "var(--chart-income)" };
+const SPENDING = { label: "Spending", color: "var(--chart-expense)" };
 
 export function IncomeVsSpendingChart({ months, money, axis }: { months: MonthPoint[]; money: Fmt; axis: Fmt }) {
   const empty = months.every((m) => m.income === 0 && m.expense === 0);
@@ -120,16 +122,38 @@ export function SpendingPaceChart({
   );
 }
 
-export function CategoryBreakdownCard({ slices, total, money }: { slices: CategorySlice[]; total: number; money: Fmt }) {
+export function CategoryBreakdownCard({
+  slices,
+  total,
+  money,
+  categories,
+}: {
+  slices: CategorySlice[];
+  total: number;
+  money: Fmt;
+  categories?: Map<string, Pick<Category, "name" | "color">>;
+}) {
+  const items = slices.map((s) => ({
+    key: s.categoryId ?? "other",
+    label: s.name,
+    value: s.amount,
+    share: s.share,
+    color: s.categoryId ? categoryColor(categories?.get(s.categoryId) ?? { name: s.name }) : "var(--chart-muted)",
+  }));
   return (
     <ChartCard title="Where the money went" subtitle={total ? `${money(total)} across ${slices.length} group${slices.length === 1 ? "" : "s"}` : undefined}>
       {slices.length === 0 ? (
         <EmptyChart>Spending by category will show here.</EmptyChart>
       ) : (
-        <BarList
-          items={slices.map((s) => ({ key: s.categoryId ?? "other", label: s.name, value: s.amount, share: s.share }))}
-          formatValue={money}
-        />
+        <>
+          {/* Every category as one segment of the whole; the list below names each one */}
+          <div aria-hidden className="flex h-9 gap-1">
+            {items.map((i) => (
+              <span key={i.key} className="h-full min-w-1.5 rounded-lg first:rounded-l-xl last:rounded-r-xl" style={{ flexGrow: i.share, flexBasis: 0, background: i.color }} />
+            ))}
+          </div>
+          <BarList items={items} formatValue={money} />
+        </>
       )}
     </ChartCard>
   );

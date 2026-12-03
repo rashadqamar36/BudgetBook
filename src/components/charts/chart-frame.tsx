@@ -28,12 +28,12 @@ export interface LegendItem {
 
 export function Legend({ items }: { items: LegendItem[] }) {
   return (
-    <ul className="flex flex-wrap gap-x-4 gap-y-1 text-xs text-muted-foreground">
+    <ul className="flex flex-wrap gap-1.5 text-xs font-medium text-secondary-foreground">
       {items.map((i) => (
-        <li key={i.label} className="flex items-center gap-1.5">
+        <li key={i.label} className="flex items-center gap-1.5 rounded-full bg-secondary px-2.5 py-1">
           <span
             aria-hidden
-            className={cn("inline-block", i.shape === "line" ? "h-0.5 w-3 rounded-full" : "size-2.5 rounded-[3px]")}
+            className={cn("inline-block", i.shape === "line" ? "h-1 w-3 rounded-full" : "size-2.5 rounded-full")}
             style={{ background: i.color }}
           />
           {i.label}
@@ -67,14 +67,14 @@ export function ChartCard({
     <Card className={cn("gap-4", className)}>
       <div className="flex items-start justify-between gap-3">
         <div className="min-w-0">
-          <h3 className="text-base font-semibold leading-tight">{title}</h3>
+          <h3 className="text-[17px] font-semibold leading-tight tracking-tight">{title}</h3>
           {subtitle && <p className="mt-1 text-sm text-muted-foreground">{subtitle}</p>}
         </div>
         {table && (
           <button
             type="button"
             onClick={() => setAsTable((v) => !v)}
-            className="-mr-2 -mt-1 grid size-9 shrink-0 place-items-center rounded-lg text-muted-foreground hover:bg-accent hover:text-accent-foreground"
+            className="-mr-1 -mt-1 grid size-9 shrink-0 place-items-center rounded-full bg-secondary text-muted-foreground hover:bg-accent hover:text-accent-foreground"
             aria-pressed={asTable}
             aria-label={asTable ? "Show as chart" : "Show as table"}
             title={asTable ? "Show as chart" : "Show as table"}
@@ -118,7 +118,7 @@ export function Tooltip({ x, y, width, children }: { x: number; y: number; width
   return (
     <div
       role="status"
-      className="pointer-events-none absolute z-10 min-w-36 rounded-xl border bg-popover px-3 py-2 text-xs text-popover-foreground shadow-lg"
+      className="pointer-events-none absolute z-10 min-w-36 rounded-2xl border bg-popover/95 backdrop-blur px-3 py-2 text-xs text-popover-foreground shadow-lg"
       style={{ top: Math.max(0, y), left: flip ? undefined : x + 12, right: flip ? width - x + 12 : undefined }}
     >
       {children}
@@ -130,7 +130,7 @@ export function TooltipRow({ color, label, value }: { color?: string; label: str
   return (
     <div className="flex items-center justify-between gap-4 py-0.5">
       <span className="flex items-center gap-1.5 text-muted-foreground">
-        {color && <span aria-hidden className="size-2 rounded-[2px]" style={{ background: color }} />}
+        {color && <span aria-hidden className="size-2 rounded-full" style={{ background: color }} />}
         {label}
       </span>
       <span className="font-medium tabular-nums">{value}</span>

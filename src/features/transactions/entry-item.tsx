@@ -3,6 +3,7 @@
 import { ArrowDownLeft, ArrowLeftRight, ArrowUpRight, CloudUpload, Paperclip } from "lucide-react";
 import { daysBetween, formatDay, type IsoDate } from "@/domain/periods";
 import type { EntrySummary } from "@/domain/reports";
+import { CategoryAvatar } from "@/features/categories/category-avatar";
 import { useQuickAdd } from "@/features/quick-add/store";
 import { cn } from "@/lib/utils";
 
@@ -36,20 +37,18 @@ export function EntryItem({ entry, money, receipts = 0 }: { entry: EntrySummary;
       <button
         type="button"
         onClick={() => openDetails(entry.id)}
-        className="flex w-full items-center gap-3 rounded-xl px-2 py-2 text-left transition-colors hover:bg-accent/60 active:bg-accent"
+        className="flex w-full items-center gap-3 rounded-2xl px-2 py-2.5 text-left transition-colors hover:bg-secondary/70 active:bg-secondary"
       >
-        <span className={cn("grid size-9 shrink-0 place-items-center rounded-xl bg-secondary text-secondary-foreground", entry.direction === "in" && "bg-success/12 text-success")}>
-          <Icon className="size-4" />
-        </span>
+        <CategoryAvatar category={entry.direction === "move" ? null : entry.category} fallbackIcon={Icon} />
         <span className="min-w-0 flex-1">
           <span className="flex items-center gap-1">
-            <span className="truncate text-sm font-medium">{entry.title}</span>
+            <span className="truncate text-[15px] font-semibold">{entry.title}</span>
             {receipts > 0 && <Paperclip className="size-3 shrink-0 text-muted-foreground" aria-label="Has a receipt" />}
           </span>
           <span className="block truncate text-xs text-muted-foreground">{entry.detail}</span>
         </span>
         <span className="shrink-0 text-right">
-          <span className={cn("block text-sm font-semibold tabular-nums", entry.direction === "in" && "text-success")}>
+          <span className={cn("block text-[15px] font-semibold tabular-nums", entry.direction === "in" && "text-success", entry.direction === "out" && "text-foreground")}>
             {entry.direction === "in" ? "+" : entry.direction === "out" ? "−" : ""}
             {money(entry.amount)}
           </span>

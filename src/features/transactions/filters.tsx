@@ -81,22 +81,22 @@ export function TransactionFilters({ accounts, categories }: { accounts: Account
             placeholder="Search transactions"
             value={f.query}
             onChange={(e) => f.set({ query: e.target.value })}
-            className="pl-9"
+            className="search-field h-10 pl-9"
             enterKeyHint="search"
           />
         </div>
-        <Button variant="outline" className="relative shrink-0 px-3.5" aria-expanded={open} aria-controls="tx-filters" onClick={() => setOpen(!open)}>
+        <Button variant="outline" className="relative h-10 shrink-0 border-transparent px-3.5 shadow-[var(--shadow-card)]" aria-expanded={open} aria-controls="tx-filters" onClick={() => setOpen(!open)}>
           <SlidersHorizontal /> <span className="max-sm:sr-only">Filters</span>
           {count > 0 && <span className="grid size-5 place-items-center rounded-full bg-primary text-[11px] font-semibold text-primary-foreground">{count}</span>}
         </Button>
       </div>
 
       {open && (
-        <div id="tx-filters" className="flex flex-col gap-3 rounded-2xl border bg-card p-4">
+        <div id="tx-filters" className="flex flex-col gap-3 rounded-3xl bg-card p-4 shadow-[var(--shadow-card)] dark:border">
           <div role="radiogroup" aria-label="Dates" className="-mx-4 flex gap-2 overflow-x-auto px-4 pb-1 [scrollbar-width:none]">
             {RANGES.map((r) => (
               <button key={r.key} type="button" role="radio" aria-checked={f.range === r.key} onClick={() => f.set({ range: r.key })}
-                className={cn("h-8 shrink-0 rounded-full border px-3 text-sm font-medium text-muted-foreground", f.range === r.key && "border-primary bg-primary text-primary-foreground")}>
+                className={cn("h-8 shrink-0 rounded-full bg-secondary px-3.5 text-sm font-medium text-secondary-foreground", f.range === r.key && "bg-primary text-primary-foreground shadow-sm shadow-primary/25")}>
                 {r.label}
               </button>
             ))}

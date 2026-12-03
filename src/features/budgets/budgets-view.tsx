@@ -1,7 +1,7 @@
 "use client";
 
 import { AlertTriangle, ChevronLeft, ChevronRight, Copy, OctagonAlert, PiggyBank, Plus } from "lucide-react";
-import { createElement, useMemo, useState } from "react";
+import { useMemo, useState } from "react";
 import { toast } from "sonner";
 import { Meter } from "@/components/charts/bar-list";
 import { EmptyState } from "@/components/shared/empty-state";
@@ -9,11 +9,11 @@ import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { budgetMonth, monthProgress, type BudgetRow } from "@/domain/budgets";
 import { monthKey, monthLabel, shiftMonth } from "@/domain/periods";
-import { categoryIcon } from "@/features/categories/appearance";
 import type { LiveLedger } from "@/features/ledger/use-ledger";
 import { useMoney } from "@/features/profile/use-money";
 import { useQuickAdd } from "@/features/quick-add/store";
 import { useSync } from "@/features/sync/sync-provider";
+import { CategoryAvatar } from "@/features/categories/category-avatar";
 import { cn } from "@/lib/utils";
 import { prepareBudgetCopy, previousBudgetMonth } from "./prepare-budget";
 
@@ -23,14 +23,11 @@ function BudgetItem({ row, money, month }: { row: BudgetRow; money: (n: number) 
   return (
     <li>
       <button type="button" onClick={() => openBudget(month, row.budget.id)} data-testid="budget-row"
-        className={cn("flex w-full flex-col gap-2.5 rounded-xl px-2 py-3 text-left hover:bg-accent/50", row.nested && "pl-8")}>
+        className={cn("flex w-full flex-col gap-2.5 rounded-2xl px-2 py-3 text-left hover:bg-secondary/70", row.nested && "pl-8")}>
         <div className="flex items-center gap-3">
-          <span className="grid size-9 shrink-0 place-items-center rounded-xl bg-secondary text-secondary-foreground"
-            style={row.category.color ? { background: row.category.color, color: "white" } : undefined}>
-            {createElement(categoryIcon(row.category.icon), { className: "size-4" })}
-          </span>
+          <CategoryAvatar category={row.category} />
           <div className="min-w-0 flex-1">
-            <p className="truncate text-sm font-medium">{row.category.name}</p>
+            <p className="truncate text-[15px] font-semibold">{row.category.name}</p>
             <p className="text-xs text-muted-foreground tabular-nums">
               {money(row.spent)} of {money(row.allocated)}
             </p>

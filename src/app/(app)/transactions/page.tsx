@@ -1,6 +1,6 @@
 "use client";
 
-import { Plus, ReceiptText, SearchX } from "lucide-react";
+import { ArrowDownLeft, ArrowUpRight, Plus, ReceiptText, SearchX } from "lucide-react";
 import { useMemo, useState } from "react";
 import { EmptyState } from "@/components/shared/empty-state";
 import { Button } from "@/components/ui/button";
@@ -76,14 +76,20 @@ export default function TransactionsPage() {
 
       <TransactionFilters accounts={accounts} categories={categories} />
 
-      <div className="grid grid-cols-2 gap-2 rounded-2xl bg-secondary/60 p-3 text-center" aria-live="polite">
-        <div className="min-w-0">
-          <p className="text-xs text-muted-foreground">Money in</p>
-          <p className="truncate text-sm font-semibold text-success tabular-nums" data-testid="shown-in">{money(totals.moneyIn)}</p>
+      <div className="grid grid-cols-2 gap-3" aria-live="polite">
+        <div className="flex min-w-0 items-center gap-3 rounded-3xl bg-card p-3 shadow-[var(--shadow-card)] dark:border">
+          <span className="grid size-9 shrink-0 place-items-center rounded-full bg-success/15 text-success"><ArrowDownLeft className="size-[18px]" /></span>
+          <div className="min-w-0">
+            <p className="text-xs font-medium text-muted-foreground">Money in</p>
+            <p className="truncate text-sm font-bold text-success tabular-nums" data-testid="shown-in">{money(totals.moneyIn)}</p>
+          </div>
         </div>
-        <div className="min-w-0">
-          <p className="text-xs text-muted-foreground">Spent</p>
-          <p className="truncate text-sm font-semibold tabular-nums" data-testid="shown-out">{money(totals.moneyOut)}</p>
+        <div className="flex min-w-0 items-center gap-3 rounded-3xl bg-card p-3 shadow-[var(--shadow-card)] dark:border">
+          <span className="grid size-9 shrink-0 place-items-center rounded-full bg-chart-expense/15 text-chart-expense"><ArrowUpRight className="size-[18px]" /></span>
+          <div className="min-w-0">
+            <p className="text-xs font-medium text-muted-foreground">Spent</p>
+            <p className="truncate text-sm font-bold tabular-nums" data-testid="shown-out">{money(totals.moneyOut)}</p>
+          </div>
         </div>
       </div>
 
@@ -93,25 +99,27 @@ export default function TransactionsPage() {
           <Button variant="outline" className="mt-4" onClick={filters.clear}>Clear search and filters</Button>
         </EmptyState>
       ) : (
-        <Card className="gap-3">
-          <ol className="flex flex-col gap-4" data-testid="transaction-list">
+        <div className="flex flex-col gap-3">
+          <ol className="flex flex-col gap-5" data-testid="transaction-list">
             {groups.map((g) => (
               <li key={g.date}>
-                <p className="mb-1 text-xs font-medium text-muted-foreground">{dayHeading(g.date, today)}</p>
-                <ul className="-mx-2 flex flex-col">
-                  {g.items.map((e) => (
-                    <EntryItem key={e.id} entry={e} money={money} receipts={receipts.get(e.id) ?? 0} />
-                  ))}
-                </ul>
+                <p className="mb-2 px-1 text-[17px] font-semibold tracking-tight">{dayHeading(g.date, today)}</p>
+                <Card className="gap-0 px-3 py-2">
+                  <ul className="flex flex-col divide-y divide-border/60">
+                    {g.items.map((e) => (
+                      <EntryItem key={e.id} entry={e} money={money} receipts={receipts.get(e.id) ?? 0} />
+                    ))}
+                  </ul>
+                </Card>
               </li>
             ))}
           </ol>
           {visible.length > shown && (
-            <Button variant="outline" size="sm" onClick={() => setShown((n) => n + PAGE)}>
+            <Button variant="outline" size="sm" className="self-center" onClick={() => setShown((n) => n + PAGE)}>
               Show more ({visible.length - shown} left)
             </Button>
           )}
-        </Card>
+        </div>
       )}
       <p className="text-center text-xs text-muted-foreground">Transfers and card payments move your own money, so they never count as money in or spent.</p>
     </div>

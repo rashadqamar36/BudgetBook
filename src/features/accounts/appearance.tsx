@@ -79,14 +79,14 @@ export function AccountBadge({ kind, icon, color, size = "md", className }: { ki
   return (
     <span
       className={cn(
-        "grid shrink-0 place-items-center rounded-xl",
-        size === "lg" ? "size-12 rounded-2xl" : "size-9",
+        "grid shrink-0 place-items-center rounded-full",
+        size === "lg" ? "size-12" : "size-11",
         color ? "text-white" : "bg-secondary text-secondary-foreground",
         className,
       )}
-      style={color ? { background: color } : undefined}
+      style={color ? { background: `linear-gradient(140deg, color-mix(in oklch, ${color}, white 14%), ${color})` } : undefined}
     >
-      {createElement(accountIcon(kind, icon), { className: size === "lg" ? "size-6" : "size-4" })}
+      {createElement(accountIcon(kind, icon), { className: size === "lg" ? "size-6" : "size-[18px]" })}
     </span>
   );
 }

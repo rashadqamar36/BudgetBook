@@ -7,6 +7,8 @@ export interface BarListItem {
   value: number;
   /** 0..1 */
   share: number;
+  /** Bar colour; one hue (chart-1) when left out */
+  color?: string;
 }
 
 /**
@@ -20,14 +22,17 @@ export function BarList({ items, formatValue }: { items: BarListItem[]; formatVa
       {items.map((i) => (
         <li key={i.key} className="flex flex-col gap-1.5">
           <div className="flex items-baseline justify-between gap-3 text-sm">
-            <span className="min-w-0 truncate">{i.label}</span>
+            <span className="flex min-w-0 items-center gap-2">
+              {i.color && <span aria-hidden className="size-2.5 shrink-0 rounded-full" style={{ background: i.color }} />}
+              <span className="truncate">{i.label}</span>
+            </span>
             <span className="shrink-0 tabular-nums">
               <span className="font-medium">{formatValue(i.value)}</span>
               <span className="ml-2 inline-block w-10 text-right text-xs text-muted-foreground">{Math.round(i.share * 100)}%</span>
             </span>
           </div>
           <div className="h-2 rounded-full bg-chart-grid">
-            <div className="h-2 rounded-full bg-chart-1" style={{ width: `${Math.max(2, (i.value / max) * 100)}%` }} />
+            <div className="h-2 rounded-full bg-chart-1" style={{ width: `${Math.max(2, (i.value / max) * 100)}%`, background: i.color }} />
           </div>
         </li>
       ))}
@@ -55,7 +60,7 @@ export function Meter({ ratio, alertAt, labels, className }: { ratio: number; al
   return (
     <div className={cn("flex flex-col gap-2", className)}>
       <div
-        className="h-2.5 overflow-hidden rounded-full bg-chart-track"
+        className="h-3 overflow-hidden rounded-full bg-chart-track"
         role="meter"
         aria-valuemin={0}
         aria-valuemax={100}

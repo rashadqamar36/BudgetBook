@@ -13,12 +13,12 @@ export interface ColumnSeries {
 
 const HEIGHT = 200;
 const PAD = { top: 8, right: 4, bottom: 24, left: 52 };
-const MAX_BAR = 24;
-const GAP = 2;
+const MAX_BAR = 18;
+const GAP = 3;
 
 /** Rounded at the data end (4px), square at the baseline. */
 function barPath(x: number, y: number, w: number, h: number) {
-  const r = Math.min(4, w / 2, h);
+  const r = Math.min(6, w / 2, h);
   return `M${x},${y + h}V${y + r}Q${x},${y} ${x + r},${y}H${x + w - r}Q${x + w},${y} ${x + w},${y + r}V${y + h}Z`;
 }
 
@@ -49,7 +49,7 @@ export function ColumnChart({
   const plotW = Math.max(0, width - PAD.left - PAD.right);
   const plotH = HEIGHT - PAD.top - PAD.bottom;
   const band = labels.length ? plotW / labels.length : 0;
-  const barW = Math.max(2, Math.min(MAX_BAR, (band * 0.7 - GAP * (series.length - 1)) / series.length));
+  const barW = Math.max(2, Math.min(MAX_BAR, (band * 0.62 - GAP * (series.length - 1)) / series.length));
   const groupW = barW * series.length + GAP * (series.length - 1);
   const y = (v: number) => PAD.top + plotH - (Math.max(0, v) / top) * plotH;
   // Label every month when they fit, otherwise every other one.
@@ -61,7 +61,7 @@ export function ColumnChart({
         <svg width={width} height={HEIGHT} role="img" aria-label={ariaLabel} className="block select-none">
           {ticks.map((t) => (
             <g key={t}>
-              <line x1={PAD.left} x2={width - PAD.right} y1={y(t)} y2={y(t)} stroke={t === 0 ? "var(--chart-axis)" : "var(--chart-grid)"} strokeWidth={1} shapeRendering="crispEdges" />
+              <line x1={PAD.left} x2={width - PAD.right} y1={y(t)} y2={y(t)} stroke={t === 0 ? "var(--chart-axis)" : "var(--chart-grid)"} strokeWidth={1} strokeDasharray={t === 0 ? undefined : "3 4"} shapeRendering="crispEdges" />
               <text x={PAD.left - 8} y={y(t)} dy="0.32em" textAnchor="end" className="fill-muted-foreground text-[11px] tabular-nums">
                 {formatAxis(t)}
               </text>
@@ -71,7 +71,7 @@ export function ColumnChart({
             const gx = PAD.left + band * i + (band - groupW) / 2;
             return (
               <g key={label + i}>
-                {hover === i && <rect x={PAD.left + band * i} y={PAD.top} width={band} height={plotH} className="fill-accent" opacity={0.6} rx={6} />}
+                {hover === i && <rect x={PAD.left + band * i} y={PAD.top} width={band} height={plotH} className="fill-secondary" opacity={0.9} rx={10} />}
                 {series.map((s, si) => {
                   const v = Math.max(0, s.values[i] ?? 0);
                   const h = (v / top) * plotH;

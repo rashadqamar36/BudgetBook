@@ -90,7 +90,7 @@ export function PeriodPicker({ today, period, onChange: setPeriod, kinds = ["mon
   return (
     <div className="flex flex-col gap-3">
       <div className="flex flex-wrap items-center justify-between gap-3">
-        {kinds.length > 1 && <div role="radiogroup" aria-label="Period" className="inline-flex rounded-xl bg-secondary p-1">
+        {kinds.length > 1 && <div role="radiogroup" aria-label="Period" className="inline-flex rounded-full bg-card p-1 shadow-[var(--shadow-card)] dark:border">
           {KINDS.filter((k) => kinds.includes(k.kind)).map(({ kind, label }) => {
             const active = (showCustom ? "custom" : period.kind) === kind;
             return (
@@ -101,8 +101,8 @@ export function PeriodPicker({ today, period, onChange: setPeriod, kinds = ["mon
                 aria-checked={active}
                 onClick={() => choose(kind)}
                 className={cn(
-                  "h-8 rounded-lg px-3 text-sm font-medium text-muted-foreground transition-colors",
-                  active && "bg-card text-foreground shadow-sm",
+                  "h-8 rounded-full px-3.5 text-sm font-medium text-muted-foreground transition-colors",
+                  active && "bg-primary text-primary-foreground shadow-sm shadow-primary/25",
                 )}
               >
                 {label}
@@ -112,8 +112,8 @@ export function PeriodPicker({ today, period, onChange: setPeriod, kinds = ["mon
         </div>}
 
         {!showCustom && (
-          <div className="flex items-center gap-1">
-            <Button variant="ghost" size="icon" className="size-9" aria-label="Previous period" onClick={() => setPeriod(step(period, -1))}>
+          <div className="flex items-center gap-1 rounded-full bg-card p-1 shadow-[var(--shadow-card)] dark:border">
+            <Button variant="ghost" size="icon" className="size-8" aria-label="Previous period" onClick={() => setPeriod(step(period, -1))}>
               <ChevronLeft />
             </Button>
             <span className="min-w-28 text-center text-sm font-medium tabular-nums" aria-live="polite">
@@ -122,7 +122,7 @@ export function PeriodPicker({ today, period, onChange: setPeriod, kinds = ["mon
             <Button
               variant="ghost"
               size="icon"
-              className="size-9"
+              className="size-8"
               aria-label="Next period"
               disabled={nextDisabled}
               onClick={() => {

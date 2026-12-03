@@ -386,13 +386,15 @@ export interface EntrySummary {
   /** in: income or refund; out: spending; move: between your own accounts */
   direction: "in" | "out" | "move";
   pending: boolean;
+  /** The first category's look, for the avatar in lists */
+  category?: { name: string; icon: string | null; color: string | null };
 }
 
 export function summarizeEntry(
   entry: JournalEntry & { _pending?: 0 | 1 },
   postings: Posting[],
   accounts: Map<string, Pick<Account, "name" | "is_system">>,
-  categories: Map<string, Pick<Category, "name">>,
+  categories: Map<string, Pick<Category, "name"> & Partial<Pick<Category, "icon" | "color">>>,
 ): EntrySummary {
   const catLines = postings.filter((p) => p.category_id);
   const acctLines = postings.filter((p) => p.account_id && !accounts.get(p.account_id)?.is_system);
@@ -431,7 +433,9 @@ export function summarizeEntry(
       detail = from && to ? `${acctName(from)} → ${acctName(to)}` : acctName(from ?? to);
   }
   const title = entry.description || entry.payee_or_source || (catNames.length === 1 ? catNames[0] : ENTRY_LABELS[entry.type]);
-  return { id: entry.id, type: entry.type, date: entry.occurred_on, title, detail, amount, currency, direction, pending: entry._pending === 1 };
+  const firstCat = catLines[0] ? categories.get(catLines[0].category_id!) : undefined;
+  const category = firstCat ? { name: firstCat.name, icon: firstCat.icon ?? null, color: firstCat.color ?? null } : undefined;
+  return { id: entry.id, type: entry.type, date: entry.occurred_on, title, detail, amount, currency, direction, pending: entry._pending === 1, category };
 }
 
 /** Most recent live entries first: by date, then by when they were entered. */
