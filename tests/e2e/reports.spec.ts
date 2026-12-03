@@ -119,6 +119,15 @@ test("reports and exports match the ledger", async ({ page, browserName }) => {
   expect(pdf.body.subarray(0, 5).toString()).toBe("%PDF-");
   expect(pdf.body.length).toBeGreaterThan(2_000);
 
+  // The export toasts sit at the top of a phone screen, over the report tabs, and a
+  // tap that lands on one keeps it open. Close them before using the tabs.
+  const toasts = page.locator("[data-sonner-toast]");
+  for (let i = 0; i < 10 && (await toasts.count()) > 0; i++) {
+    await toasts.first().getByRole("button", { name: "Close toast" }).click({ force: true }).catch(() => {});
+    await page.waitForTimeout(100);
+  }
+  await expect(toasts).toHaveCount(0);
+
   // ---- Other reports ---------------------------------------------------------
   const tab = (name: string) => page.getByRole("tab", { name, exact: true }).click();
   await tab("Categories");
