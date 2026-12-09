@@ -9,6 +9,9 @@ const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
 const key =
   process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY ?? process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
 
+/** Where supabase-js keeps the session in localStorage. */
+export const AUTH_STORAGE_KEY = "budgetbook-auth";
+
 let client: SupabaseClient | null = null;
 
 // Built from parts so CI's "no secret keys in the bundle" scan does not match this guard itself.
@@ -47,7 +50,7 @@ export function supabase(): SupabaseClient {
       persistSession: true,
       autoRefreshToken: true,
       detectSessionInUrl: false, // handled explicitly in /auth/callback
-      storageKey: "budgetbook-auth",
+      storageKey: AUTH_STORAGE_KEY,
     },
   });
   return client;
