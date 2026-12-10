@@ -118,7 +118,7 @@ Recommended: **Vercel** for the app, **Supabase Cloud** (region: *South Asia (Mu
    ```powershell
    pnpm exec supabase login
    pnpm exec supabase link --project-ref <your-project-ref>
-   pnpm exec supabase db push
+   pnpm exec supabase db push --remote
    ```
 3. In **Authentication > URL Configuration**, set the Site URL to your Vercel domain and add `https://<your-domain>/auth/callback/` to the redirect URLs.
 4. Sign-in is a username and a 6-digit PIN (each username maps to an internal `@users.budgetbook.invalid` address that never gets mail). In **Authentication > Sign In / Providers > Email**, turn **Confirm email** off, set the minimum password length to 6 with no required characters, and leave leaked-password protection off. Keep **Authentication > Rate Limits** for sign-ins at 30 per 5 minutes per IP or lower.
