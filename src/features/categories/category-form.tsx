@@ -19,9 +19,12 @@ import { categoryUsage, prepareCategoryArchive, prepareCategoryDelete, prepareCa
 export const CATEGORY_KIND_LABELS: Record<CategoryKind, string> = { expense: "Spending", income: "Income" };
 
 /** Add or edit a category, archive it, or delete one nothing uses. */
-export function CategoryForm({ ledger, categoryId, kindHint }: { ledger: LiveLedger; categoryId?: string; kindHint?: CategoryKind }) {
+export function CategoryForm({ ledger, categoryId, kindHint, budgetMonth }: { ledger: LiveLedger; categoryId?: string; kindHint?: CategoryKind; budgetMonth?: string }) {
   const { write } = useSync();
-  const close = useQuickAdd((s) => s.close);
+  const closeSheet = useQuickAdd((s) => s.close);
+  const openBudget = useQuickAdd((s) => s.openBudget);
+  // Opened from the budget form: Cancel goes back to it, and a saved category comes back already chosen.
+  const close = (newId?: string) => (budgetMonth ? openBudget(budgetMonth, undefined, newId) : closeSheet());
   const { today } = useMoney();
   const existing = categoryId ? ledger.categoriesById.get(categoryId) ?? null : null;
 
@@ -40,12 +43,12 @@ export function CategoryForm({ ledger, categoryId, kindHint }: { ledger: LiveLed
   const hasChildren = !!existing && ledger.categories.some((c) => c.parent_id === existing.id && !c.deleted_at);
   const used = existing ? categoryUsage(existing.id, ledger) : 0;
 
-  const run = async (writes: Parameters<typeof write>[0][], message: string) => {
+  const run = async (writes: Parameters<typeof write>[0][], message: string, savedId?: string) => {
     setSaving(true);
     try {
       for (const w of writes) await write(w);
       toast.success(message);
-      close();
+      close(savedId);
     } catch (e) {
       setErrors({ form: e instanceof Error ? `Could not save: ${e.message}` : "Could not save. Please try again." });
     } finally {
@@ -61,12 +64,12 @@ export function CategoryForm({ ledger, categoryId, kindHint }: { ledger: LiveLed
       close();
       return toast.success("Nothing changed");
     }
-    void run([result.value.write], existing ? `${name.trim()} updated` : `${name.trim()} added`);
+    void run([result.value.write], existing ? `${name.trim()} updated` : `${name.trim()} added`, existing ? undefined : result.value.id);
   };
 
   return (
     <form className="flex flex-col gap-4" noValidate onSubmit={(e) => { e.preventDefault(); submit(); }}>
-      {!existing && (
+      {!existing && !budgetMonth && (
         <div role="radiogroup" aria-label="Kind" className="grid grid-cols-2 gap-2">
           {(["expense", "income"] as const).map((k) => (
             <button key={k} type="button" role="radio" aria-checked={kind === k} onClick={() => { setKind(k); setParentId(""); }}
@@ -119,7 +122,7 @@ export function CategoryForm({ ledger, categoryId, kindHint }: { ledger: LiveLed
       {errors.form && <p role="alert" className="rounded-xl bg-destructive/10 px-3 py-2 text-sm text-destructive">{errors.form}</p>}
 
       <div className="flex flex-col-reverse gap-2 pt-1 sm:flex-row sm:justify-end">
-        <Button type="button" variant="outline" onClick={close}>Cancel</Button>
+        <Button type="button" variant="outline" onClick={() => close()}>Cancel</Button>
         <Button type="submit" disabled={saving}>
           {saving && <Loader2 className="animate-spin" />} {existing ? "Save changes" : "Add category"}
         </Button>
