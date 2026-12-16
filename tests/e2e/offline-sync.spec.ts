@@ -1,4 +1,5 @@
 import { expect, test } from "@playwright/test";
+import { signUpPath } from "./support/invite";
 
 /**
  * Phase 2 gate: sign up, make a change with no connection, see it survive a
@@ -8,7 +9,7 @@ test("a change made offline syncs when the connection returns", async ({ page, c
   const username = `e2e-${Date.now()}-${browserName}`;
   const pin = "480913";
 
-  await page.goto("/sign-up/");
+  await page.goto(await signUpPath());
   await page.getByLabel("Username").fill(username);
   await page.getByLabel("PIN", { exact: true }).fill(pin);
   await page.getByLabel("Confirm PIN").fill(pin);

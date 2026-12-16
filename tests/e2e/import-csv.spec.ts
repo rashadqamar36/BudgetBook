@@ -1,4 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
+import { signUpPath } from "./support/invite";
 
 /**
  * Phase 9: importing statements saved as CSV. A bank statement with money out / money
@@ -38,7 +39,7 @@ async function openImport(page: Page, account: string, name: string, csv: string
 
 test("import bank and card statements without duplicates or double counting", async ({ page, browserName }) => {
   test.setTimeout(120_000);
-  await page.goto("/sign-up/");
+  await page.goto(await signUpPath());
   await page.getByLabel("Username").fill(`e2e-import-${Date.now()}-${browserName}`);
   await page.getByLabel("PIN", { exact: true }).fill(PIN);
   await page.getByLabel("Confirm PIN").fill(PIN);

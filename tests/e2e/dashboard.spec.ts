@@ -1,4 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
+import { signUpPath } from "./support/invite";
 
 /**
  * Phase 3 gate: every dashboard figure comes from real entries, transfers and card
@@ -52,7 +53,7 @@ async function expectFigures(page: Page) {
 
 test("dashboard figures come from the ledger and survive a round trip to the server", async ({ page, browserName }) => {
   const username = `e2e-dash-${Date.now()}-${browserName}`;
-  await page.goto("/sign-up/");
+  await page.goto(await signUpPath());
   await page.getByLabel("Username").fill(username);
   await page.getByLabel("PIN", { exact: true }).fill(PIN);
   await page.getByLabel("Confirm PIN").fill(PIN);

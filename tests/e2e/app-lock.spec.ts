@@ -1,4 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
+import { signUpPath } from "./support/invite";
 
 /**
  * Phase 9: the optional app lock. A PIN guards the app on this device; wrong PINs
@@ -21,7 +22,7 @@ async function enterPin(page: Page, pin: string) {
 
 test("app lock with a PIN, a lockout, and Face ID / Touch ID", async ({ page, browserName }) => {
   const username = `e2e-lock-${Date.now()}-${browserName}`;
-  await page.goto("/sign-up/");
+  await page.goto(await signUpPath());
   await page.getByLabel("Username").fill(username);
   await page.getByLabel("PIN", { exact: true }).fill(PIN);
   await page.getByLabel("Confirm PIN").fill(PIN);

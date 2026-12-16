@@ -63,6 +63,11 @@ export function firstError(result: { success: boolean; error?: z.ZodError }): st
 
 /** Supabase error messages, said plainly. */
 export function friendlyAuthError(message: string): string {
+  // Sign-up refused by the invite check (Supabase Auth usually hides the reason behind "Database error").
+  if (/BB_INVITE_REQUIRED/.test(message))
+    return "You need an invite link to create an account. Ask the person who runs this BudgetBook to send you one.";
+  if (/BB_INVITE_USED|database error saving new user/i.test(message))
+    return "This invite link has already been used, has expired or was cancelled. Each link works only once. Ask for a new one.";
   if (/invalid login credentials/i.test(message)) return "Username or PIN is incorrect.";
   if (/already registered|already exists/i.test(message)) return "That username is taken. Pick another, or sign in if it's yours.";
   if (/email not confirmed|email address .* is invalid|error sending confirmation/i.test(message))

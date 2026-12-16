@@ -1,4 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
+import { signUpPath } from "./support/invite";
 
 /**
  * Phase 5 gate: income, expenses, transfers and the transaction history. Search,
@@ -39,7 +40,7 @@ async function balanceOf(page: Page, name: string) {
 
 test("income, spending and transfers: history, search, edit, duplicate, delete and receipts", async ({ page, browser, browserName }) => {
   const username = `e2e-tx-${Date.now()}-${browserName}`;
-  await page.goto("/sign-up/");
+  await page.goto(await signUpPath());
   await page.getByLabel("Username").fill(username);
   await page.getByLabel("PIN", { exact: true }).fill(PIN);
   await page.getByLabel("Confirm PIN").fill(PIN);

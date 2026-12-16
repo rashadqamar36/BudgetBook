@@ -5,7 +5,7 @@ begin;
 create extension if not exists pgtap with schema extensions;
 set search_path = public, extensions;
 
-select plan(12);
+select plan(13);
 
 select is(
   (select coalesce(array_agg(c.relname::text order by c.relname), '{}') from pg_class c join pg_namespace n on n.oid = c.relnamespace
@@ -38,12 +38,13 @@ select is(
 select is(
   (select coalesce(array_agg(p.proname::text order by p.proname), '{}') from pg_proc p join pg_namespace n on n.oid = p.pronamespace
     where n.nspname = 'public' and has_function_privilege('anon', p.oid, 'execute')),
-  '{}'::text[], 'the anon key can call no function');
+  array['invite_check'], 'the anon key can call only the invite link check');
 
 select is(
   (select array_agg(distinct p.proname::text order by p.proname::text) from pg_proc p join pg_namespace n on n.oid = p.pronamespace
     where n.nspname = 'public' and has_function_privilege('authenticated', p.oid, 'execute')),
-  array['account_class_of', 'delete_push_subscription', 'resolve_conflict', 'save_push_subscription',
+  array['account_class_of', 'delete_push_subscription', 'invite_check', 'invite_create', 'invite_list',
+        'invite_revoke', 'is_app_owner', 'resolve_conflict', 'save_push_subscription',
         'sync_ack_pull', 'sync_open_conflicts', 'sync_pull', 'sync_push'],
   'signed-in users can call exactly the public API');
 
@@ -53,6 +54,11 @@ select is(
       and not has_function_privilege('authenticated', p.oid, 'execute') and has_function_privilege('service_role', p.oid, 'execute')),
   array['due_reminders', 'mark_reminders_sent', 'prune_reminder_log'],
   'reminder functions are for the server only');
+
+select ok(
+  not has_function_privilege('authenticated', 'public.invite_create_admin(text, int)', 'execute')
+    and has_function_privilege('service_role', 'public.invite_create_admin(text, int)', 'execute'),
+  'making invite links without the owner is for the server only');
 
 select results_eq(
   $$select public, file_size_limit::bigint from storage.buckets where id = 'receipts'$$,

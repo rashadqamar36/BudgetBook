@@ -1,6 +1,9 @@
 "use client";
 
+import { Loader2, TicketX } from "lucide-react";
 import Link from "next/link";
+import { useEffect, useState } from "react";
+import { Card } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { supabase } from "@/data/remote/supabase";
@@ -8,12 +11,64 @@ import { AuthForm } from "@/features/auth/auth-form";
 import { useAuth } from "@/features/auth/auth-provider";
 import { NotConfigured } from "@/features/auth/not-configured";
 import { PinInput } from "@/features/auth/pin-input";
+import { checkInvite, inviteFromSearch, inviteProblem, type InviteCheck } from "@/features/invites/invites";
 import { firstError, friendlyAuthError, pinSchema, usernameSchema, usernameToEmail } from "@/features/auth/validation";
 
+const signInLink = (
+  <span>
+    Already have an account? <Link href="/sign-in/" className="font-medium text-primary hover:underline">Sign in</Link>
+  </span>
+);
+
+/**
+ * New accounts need a one-time invite link (/sign-up/?invite=...). The link is
+ * checked first so a used or forwarded link says so before the form is filled in;
+ * the database checks it again, for real, when the account is made.
+ */
 export default function SignUpPage() {
   const { configured } = useAuth();
   if (!configured) return <NotConfigured />;
+  return <InviteGate />;
+}
 
+function InviteGate() {
+  const [state, setState] = useState<{ token: string | null; check: InviteCheck | "offline" } | null>(null);
+
+  useEffect(() => {
+    const token = inviteFromSearch(window.location.search);
+    checkInvite(token).then(
+      (check) => setState({ token, check }),
+      () => setState({ token, check: "offline" }),
+    );
+  }, []);
+
+  if (state === null) {
+    return (
+      <Card className="items-center gap-3 p-6 text-sm text-muted-foreground">
+        <Loader2 className="size-5 animate-spin" /> Checking your invite link…
+      </Card>
+    );
+  }
+  const { token, check } = state;
+
+  const problem =
+    check === "offline" ? "No connection. Creating an account needs the internet. Connect and open the link again." : inviteProblem(check);
+  if (problem) {
+    return (
+      <Card className="gap-4 p-6">
+        <span className="grid size-11 place-items-center rounded-2xl bg-destructive/12 text-destructive"><TicketX className="size-5" /></span>
+        <div className="space-y-1.5">
+          <h1 className="text-2xl font-semibold tracking-tight">Can&apos;t create an account</h1>
+          <p role="alert" className="text-sm text-muted-foreground">{problem}</p>
+        </div>
+        <div className="text-sm text-muted-foreground">{signInLink}</div>
+      </Card>
+    );
+  }
+  return <SignUpForm token={token} />;
+}
+
+function SignUpForm({ token }: { token: string | null }) {
   return (
     <AuthForm
       title="Create your account"
@@ -29,18 +84,14 @@ export default function SignUpPage() {
         const { data, error } = await supabase().auth.signUp({
           email: usernameToEmail(username.data),
           password: pin.data,
-          options: { data: { username: username.data } },
+          options: { data: token ? { username: username.data, invite: token } : { username: username.data } },
         });
         if (error) throw new Error(friendlyAuthError(error.message));
         // No session means Supabase still wants an email confirmation, which can never arrive.
         if (!data.session) throw new Error(friendlyAuthError("email not confirmed"));
         window.location.replace("/dashboard/");
       }}
-      footer={
-        <span>
-          Already have an account? <Link href="/sign-in/" className="font-medium text-primary hover:underline">Sign in</Link>
-        </span>
-      }
+      footer={signInLink}
     >
       <div className="grid gap-2">
         <Label htmlFor="username">Username</Label>

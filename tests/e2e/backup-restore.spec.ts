@@ -1,4 +1,5 @@
 import { expect, test, type Browser, type Page } from "@playwright/test";
+import { signUpPath } from "./support/invite";
 
 /**
  * Phase 9 gate: back up an account, restore the file into a brand-new account, and
@@ -12,7 +13,7 @@ const synced = (page: Page) => expect(page.getByRole("link", { name: "Sync statu
 const figure = (page: Page, label: string) => page.locator(`[data-testid="report-figure"][data-label="${label}"]`);
 
 async function signUp(page: Page, username: string) {
-  await page.goto("/sign-up/");
+  await page.goto(await signUpPath());
   await page.getByLabel("Username").fill(username);
   await page.getByLabel("PIN", { exact: true }).fill(PIN);
   await page.getByLabel("Confirm PIN").fill(PIN);
