@@ -1,4 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
+import { signUpPath } from "./support/invite";
 
 /**
  * Phase 8 gate: the same transaction's amount is changed on two devices. Neither
@@ -28,7 +29,7 @@ async function amountShown(page: Page, expected: string) {
 
 test("an amount changed on two devices waits for the person to choose", async ({ page, context, browser, browserName }) => {
   const username = `e2e-conflict-${Date.now()}-${browserName}`;
-  await page.goto("/sign-up/");
+  await page.goto(await signUpPath());
   await page.getByLabel("Username").fill(username);
   await page.getByLabel("PIN", { exact: true }).fill(PIN);
   await page.getByLabel("Confirm PIN").fill(PIN);

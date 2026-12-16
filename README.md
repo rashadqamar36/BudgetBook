@@ -161,6 +161,16 @@ The app has no server code, so any static host (Cloudflare Pages, Netlify) also 
 
 ---
 
+## Inviting people (one-time links)
+
+New accounts need an invite link. Each link makes exactly one account and then stops working, so a link forwarded to someone else is useless. The database enforces this on every sign-up (`supabase/migrations/20261216000100_invite_links.sql`), so it cannot be skipped by calling the Supabase API directly.
+
+- The owner is the first account ever made (or, on an existing project, the oldest account). Only the owner sees **Settings > Invite someone**.
+- Make a link there, optionally with a name and how long it lasts (1 to 30 days), then Share or Copy it. The link is shown only once.
+- The list shows each link as Waiting, Used (with the username it made), Expired or Cancelled. Tap X to cancel a waiting link.
+- A link only controls who can make an account. Someone who is given another person's username and PIN can still sign in as them.
+- End-to-end tests make links with the server-only `invite_create_admin` function, so they need `SUPABASE_SERVICE_ROLE_KEY` set (from `supabase status -o env`).
+
 ## Security
 
 - Only the public URL and publishable key ever reach the browser. CI fails if a secret-key pattern appears in the source or build.

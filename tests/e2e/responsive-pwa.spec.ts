@@ -1,5 +1,6 @@
 import { readFileSync } from "node:fs";
 import { expect, test, type Page } from "@playwright/test";
+import { signUpPath } from "./support/invite";
 
 /**
  * Phase 9: every screen fits phones from the smallest iPhone to tablets and
@@ -55,7 +56,7 @@ function overflow(page: Page) {
 
 test("every screen fits phones, tablets and desktop", async ({ page, browserName }) => {
   test.setTimeout(180_000);
-  await page.goto("/sign-up/");
+  await page.goto(await signUpPath());
   await page.getByLabel("Username").fill(`e2e-fit-${Date.now()}-${browserName}`);
   await page.getByLabel("PIN", { exact: true }).fill(PIN);
   await page.getByLabel("Confirm PIN").fill(PIN);

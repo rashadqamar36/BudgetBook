@@ -50,7 +50,7 @@ export default function SignInPage() {
       footer={
         <div className="flex flex-col gap-2">
           <span>
-            New here? <Link href="/sign-up/" className="font-medium text-primary hover:underline">Create an account</Link>
+            New here? Open the invite link you were sent to <Link href="/sign-up/" className="font-medium text-primary hover:underline">create an account</Link>.
           </span>
           <span className="text-xs">Forgot your PIN? It can&apos;t be reset by email. Ask whoever runs this BudgetBook to reset it.</span>
         </div>

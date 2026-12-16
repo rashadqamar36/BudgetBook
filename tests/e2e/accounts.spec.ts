@@ -1,4 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
+import { signUpPath } from "./support/invite";
 
 /**
  * Phase 4 gate: accounts and cards. Balances, available credit, card payments,
@@ -18,7 +19,7 @@ async function save(page: Page, dialog: string, button: string) {
 
 test("accounts and credit cards stay in step with the ledger", async ({ page, browserName }) => {
   const username = `e2e-acct-${Date.now()}-${browserName}`;
-  await page.goto("/sign-up/");
+  await page.goto(await signUpPath());
   await page.getByLabel("Username").fill(username);
   await page.getByLabel("PIN", { exact: true }).fill(PIN);
   await page.getByLabel("Confirm PIN").fill(PIN);
