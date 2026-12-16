@@ -40,7 +40,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - uses: supabase/setup-cli@v1
+      - uses: supabase/setup-cli@v3
         with:
           version: 3.4.0 # same as the devDependency; "latest" asks the GitHub API and can be rate limited
       - run: supabase db start
@@ -57,7 +57,7 @@ jobs:
         with:
           node-version: 22
           cache: pnpm
-      - uses: supabase/setup-cli@v1
+      - uses: supabase/setup-cli@v3
         with:
           version: 3.4.0 # same as the devDependency; "latest" asks the GitHub API and can be rate limited
       - run: pnpm install --frozen-lockfile
