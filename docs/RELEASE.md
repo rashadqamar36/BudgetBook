@@ -11,7 +11,7 @@ Allow about an hour the first time.
 
 ## 2. Supabase: staging, then production
 
-Follow **Deploy > Supabase** in the [README](../README.md#supabase-production) for each project: create it in **Mumbai (ap-south-1)**, then `supabase link` and `supabase db push`. Migrations only move forward. `db push` applies the ones the project does not have yet, in order.
+Follow **Deploy > Supabase** in the [README](../README.md#supabase-production) for each project: create it in **Mumbai (ap-south-1)**, then `supabase link` and `supabase db push --remote`. Migrations only move forward. `db push` applies the ones the project does not have yet, in order.
 
 Then, in the Supabase dashboard of each project:
 
@@ -72,5 +72,5 @@ The automated version of this drill runs in CI on every change (`tests/e2e/backu
 ## 8. Releasing a later version
 
 1. Merge the pull request.
-2. If it has a new file in `supabase/migrations`, run `supabase db push` on staging, check it, then run it on production.
+2. If it has a new file in `supabase/migrations`, run `supabase db push --remote` on staging, check it, then run it on production.
 3. Vercel deploys the app by itself. Open the app on the iPhone: the new version loads the next time it starts.
