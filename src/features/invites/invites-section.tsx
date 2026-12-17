@@ -38,6 +38,7 @@ const day = (iso: string) => new Intl.DateTimeFormat(undefined, { day: "numeric"
 export function InvitesSection() {
   const { user } = useAuth();
   const [owner, setOwner] = useState(false);
+  const [checkError, setCheckError] = useState<string | null>(null);
   const [invites, setInvites] = useState<Invite[]>([]);
   const [note, setNote] = useState("");
   const [days, setDays] = useState(3);
@@ -56,12 +57,26 @@ export function InvitesSection() {
         setOwner(true);
         setInvites(await listInvites());
       })
-      .catch(() => {});
+      // Say why instead of hiding the section, so a setup problem can be seen.
+      .catch((err) => {
+        if (live && navigator.onLine !== false) setCheckError(err instanceof Error ? err.message : String(err));
+      });
     return () => {
       live = false;
     };
   }, [user]);
 
+  if (!owner && checkError) {
+    return (
+      <Card>
+        <CardHeader>
+          <CardTitle>Invite someone</CardTitle>
+          <CardDescription>Invite links could not be loaded. Send a screenshot of this to whoever set up BudgetBook.</CardDescription>
+        </CardHeader>
+        <p role="alert" className="rounded-xl bg-destructive/10 px-3 py-2.5 font-mono text-xs break-all text-destructive">{checkError}</p>
+      </Card>
+    );
+  }
   if (!owner) return null;
 
   async function make() {
