@@ -20,11 +20,12 @@ export type SheetView =
   /** editId: edit that saved entry; copyOf: start a new entry from one (duplicate) */
   | { kind: "entry"; type: QuickAddType; preset?: EntryPreset; editId?: string; copyOf?: string; occurrence?: Occurrence }
   | { kind: "details"; entryId: string }
-  | { kind: "category"; categoryId?: string; kindHint?: "income" | "expense" }
+  /** budgetMonth: opened from the budget form; after saving, go back to it with the new category picked. */
+  | { kind: "category"; categoryId?: string; kindHint?: "income" | "expense"; budgetMonth?: string }
   | { kind: "account"; accountId?: string }
   | { kind: "adjust"; accountId: string }
   | { kind: "rule"; ruleId?: string }
-  | { kind: "budget"; month: string; budgetId?: string };
+  | { kind: "budget"; month: string; budgetId?: string; categoryId?: string };
 
 interface QuickAddState {
   view: SheetView | null;
@@ -44,7 +45,9 @@ interface QuickAddState {
   /** Record one occurrence of a recurring rule in the transaction form, prefilled from the rule. */
   recordOccurrence: (occurrence: Occurrence, type: QuickAddType) => void;
   openRule: (ruleId?: string) => void;
-  openBudget: (month: string, budgetId?: string) => void;
+  openBudget: (month: string, budgetId?: string, categoryId?: string) => void;
+  /** New spending category from the budget form, then back to that form with it chosen. */
+  newCategoryForBudget: (month: string) => void;
   close: () => void;
 }
 
@@ -62,6 +65,7 @@ export const useQuickAdd = create<QuickAddState>((set) => ({
   openAdjust: (accountId) => set((s) => ({ view: { kind: "adjust", accountId }, openCount: s.openCount + 1 })),
   recordOccurrence: (occurrence, type) => set((s) => ({ view: { kind: "entry", type, occurrence }, openCount: s.openCount + 1 })),
   openRule: (ruleId) => set((s) => ({ view: { kind: "rule", ruleId }, openCount: s.openCount + 1 })),
-  openBudget: (month, budgetId) => set((s) => ({ view: { kind: "budget", month, budgetId }, openCount: s.openCount + 1 })),
+  openBudget: (month, budgetId, categoryId) => set((s) => ({ view: { kind: "budget", month, budgetId, categoryId }, openCount: s.openCount + 1 })),
+  newCategoryForBudget: (month) => set((s) => ({ view: { kind: "category", kindHint: "expense", budgetMonth: month }, openCount: s.openCount + 1 })),
   close: () => set({ view: null }),
 }));

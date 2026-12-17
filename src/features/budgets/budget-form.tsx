@@ -1,6 +1,6 @@
 "use client";
 
-import { Loader2, Trash2 } from "lucide-react";
+import { Loader2, Plus, Trash2 } from "lucide-react";
 import { useState } from "react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
@@ -18,14 +18,15 @@ import { budgetableCategories, DEFAULT_ALERT_PCT, prepareBudgetDelete, prepareBu
 const ALERT_LEVELS = [50, 75, 80, 90, 100];
 
 /** Set, change or remove one category's budget for a month. */
-export function BudgetForm({ ledger, month, budgetId }: { ledger: LiveLedger; month: string; budgetId?: string }) {
+export function BudgetForm({ ledger, month, budgetId, initialCategoryId }: { ledger: LiveLedger; month: string; budgetId?: string; initialCategoryId?: string }) {
   const { write } = useSync();
   const close = useQuickAdd((s) => s.close);
+  const newCategory = useQuickAdd((s) => s.newCategoryForBudget);
   const { format, money, currency } = useMoney();
   const budgets = ledger.budgets ?? [];
   const existing = budgetId ? budgets.find((b) => b.id === budgetId && !b.deleted_at) ?? null : null;
 
-  const [categoryId, setCategoryId] = useState(existing?.category_id ?? "");
+  const [categoryId, setCategoryId] = useState(existing?.category_id ?? initialCategoryId ?? "");
   const [amount, setAmount] = useState(existing ? minorToInput(existing.amount, format.decimals) : "");
   const [alertAt, setAlertAt] = useState(existing?.alert_at_pct ?? DEFAULT_ALERT_PCT);
   const [errors, setErrors] = useState<Record<string, string>>({});
@@ -67,7 +68,13 @@ export function BudgetForm({ ledger, month, budgetId }: { ledger: LiveLedger; mo
         {existing ? (
           <p className="flex h-11 items-center rounded-xl border bg-secondary/50 px-3 text-sm">{ledger.categoriesById.get(existing.category_id)?.name}</p>
         ) : (
-          <CategorySelect id="budget-category" categories={options} value={categoryId} onChange={setCategoryId} error={errors.categoryId} />
+          <div className="flex flex-col gap-2">
+            <CategorySelect id="budget-category" categories={options} value={categoryId} onChange={setCategoryId} error={errors.categoryId} />
+            <button type="button" onClick={() => newCategory(month)}
+              className="flex items-center gap-1.5 self-start rounded-full px-1 text-sm font-medium text-primary hover:underline">
+              <Plus className="size-4" /> New category
+            </button>
+          </div>
         )}
       </Field>
 

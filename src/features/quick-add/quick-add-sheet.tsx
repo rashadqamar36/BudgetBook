@@ -56,11 +56,11 @@ export function QuickAddSheet() {
           ) : view.kind === "details" ? (
             <EntryDetails key={openCount} ledger={ledger} entryId={view.entryId} />
           ) : view.kind === "category" ? (
-            <CategoryForm key={openCount} ledger={ledger} categoryId={view.categoryId} kindHint={view.kindHint} />
+            <CategoryForm key={openCount} ledger={ledger} categoryId={view.categoryId} kindHint={view.kindHint} budgetMonth={view.budgetMonth} />
           ) : view.kind === "rule" ? (
             <RuleForm key={openCount} ledger={ledger} ruleId={view.ruleId} />
           ) : view.kind === "budget" ? (
-            <BudgetForm key={openCount} ledger={ledger} month={view.month} budgetId={view.budgetId} />
+            <BudgetForm key={openCount} ledger={ledger} month={view.month} budgetId={view.budgetId} initialCategoryId={view.categoryId} />
           ) : (
             <EntryForm key={openCount} ledger={ledger} type={view.type} preset={view.preset} editId={view.editId} copyOf={view.copyOf} occurrence={view.occurrence} />
           )}
